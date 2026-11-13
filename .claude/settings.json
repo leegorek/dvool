@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./private/**)", "Edit(./private/**)",
+      "Bash(pkill:*)", "Bash(killall:*)",
+      "Bash(rm -rf:*)", "Bash(git push:*)", "Bash(sudo:*)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": false
+  }
+}

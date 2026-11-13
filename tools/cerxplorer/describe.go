@@ -1,0 +1,374 @@
+package cerxplorer
+
+import (
+	"bytes"
+	"crypto/dsa"
+	"crypto/ecdsa"
+	"crypto/ed25519"
+	"crypto/rsa"
+	"crypto/sha1"
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/pem"
+	"fmt"
+	"math/big"
+	"strings"
+	"time"
+)
+
+// Field is one labelled row in a certificate's detail table. Values is a list
+// so that multi-valued extensions (SANs, CRL URLs) render as separate lines
+// instead of one unreadable comma soup.
+type Field struct {
+	Label  string   `json:"label"`
+	Values []string `json:"values"`
+	Mono   bool     `json:"mono"`
+	Status string   `json:"status,omitempty"` // "", "ok", "warn", "error"
+}
+
+// CertInfo is everything the UI shows for a single certificate.
+type CertInfo struct {
+	Index      int     `json:"index"`
+	Position   string  `json:"position"` // "End-entity (leaf)", "Intermediate CA", ...
+	Subject    string  `json:"subject"`
+	CommonName string  `json:"commonName"`
+	Issuer     string  `json:"issuer"`
+	NotAfter   string  `json:"notAfter"`
+	Validity   string  `json:"validity"`
+	Status     string  `json:"status"`
+	KeyInfo    string  `json:"keyInfo"`
+	Link       string  `json:"link"`
+	LinkOK     bool    `json:"linkOk"`
+	Fields     []Field `json:"fields"`
+	PEM        string  `json:"pem"`
+	Source     string  `json:"source,omitempty"` // Secret data key it came from, e.g. "tls.crt"
+}
+
+// Describe converts a parsed chain into display records, preserving input
+// order and annotating how each certificate relates to the one after it.
+func Describe(certs []*x509.Certificate) []CertInfo {
+	out := make([]CertInfo, 0, len(certs))
+	now := time.Now()
+
+	for i, c := range certs {
+		info := CertInfo{
+			Index:      i + 1,
+			Subject:    nameString(c.Subject.String()),
+			CommonName: firstNonEmpty(c.Subject.CommonName, shortName(c.Subject.String())),
+			Issuer:     nameString(c.Issuer.String()),
+			NotAfter:   formatTime(c.NotAfter),
+			KeyInfo:    keyDescription(c),
+			PEM:        encodePEM(c),
+		}
+		info.Validity, info.Status = validity(c, now)
+		info.Position = position(c)
+		info.Link, info.LinkOK = chainLink(certs, i)
+		info.Fields = fields(c, now)
+		out = append(out, info)
+	}
+	return out
+}
+
+func fields(c *x509.Certificate, now time.Time) []Field {
+	var f []Field
+	add := func(label string, mono bool, values ...string) {
+		values = nonEmpty(values)
+		if len(values) == 0 {
+			return
+		}
+		f = append(f, Field{Label: label, Values: values, Mono: mono})
+	}
+
+	f = append(f, Field{Label: "Subject", Values: []string{nameString(c.Subject.String())}, Mono: true})
+	f = append(f, Field{Label: "Issuer", Values: []string{nameString(c.Issuer.String())}, Mono: true})
+
+	add("Serial number", true, serialHex(c.SerialNumber), "decimal: "+c.SerialNumber.String())
+	add("Version", false, fmt.Sprintf("v%d", c.Version))
+
+	validityText, status := validity(c, now)
+	f = append(f, Field{
+		Label:  "Validity",
+		Values: []string{"Not before: " + formatTime(c.NotBefore), "Not after:  " + formatTime(c.NotAfter), validityText},
+		Mono:   true,
+		Status: status,
+	})
+
+	add("Public key", false, keyDescription(c))
+	add("Signature algorithm", false, c.SignatureAlgorithm.String())
+
+	add("DNS names", true, c.DNSNames...)
+	add("IP addresses", true, ipStrings(c)...)
+	add("Email addresses", true, c.EmailAddresses...)
+	add("URIs", true, uriStrings(c)...)
+
+	if c.BasicConstraintsValid {
+		bc := "CA: false"
+		if c.IsCA {
+			bc = "CA: true"
+			if c.MaxPathLenZero {
+				bc += ", path length: 0"
+			} else if c.MaxPathLen > 0 {
+				bc += fmt.Sprintf(", path length: %d", c.MaxPathLen)
+			}
+		}
+		add("Basic constraints", false, bc)
+	}
+
+	add("Key usage", false, keyUsages(c.KeyUsage)...)
+	add("Extended key usage", false, extKeyUsages(c)...)
+	add("Subject key identifier", true, hexColons(c.SubjectKeyId))
+	add("Authority key identifier", true, hexColons(c.AuthorityKeyId))
+	add("Certificate policies", true, policyOIDs(c)...)
+	add("Permitted DNS domains", true, c.PermittedDNSDomains...)
+	add("Excluded DNS domains", true, c.ExcludedDNSDomains...)
+	add("OCSP responders", true, c.OCSPServer...)
+	add("Issuing certificate URLs", true, c.IssuingCertificateURL...)
+	add("CRL distribution points", true, c.CRLDistributionPoints...)
+
+	sum256 := sha256.Sum256(c.Raw)
+	sum1 := sha1.Sum(c.Raw)
+	add("SHA-256 fingerprint", true, hexColons(sum256[:]))
+	add("SHA-1 fingerprint", true, hexColons(sum1[:]))
+
+	return f
+}
+
+// position classifies a certificate by what it is, not by where it sits, so a
+// chain pasted in the wrong order still reports each certificate honestly.
+func position(c *x509.Certificate) string {
+	if isSelfSigned(c) {
+		return "Root CA (self-signed)"
+	}
+	if c.IsCA {
+		return "Intermediate CA"
+	}
+	return "End-entity (leaf)"
+}
+
+// chainLink reports whether this certificate is actually signed by the next
+// one in the input, which is what makes a pasted chain valid or broken.
+func chainLink(certs []*x509.Certificate, i int) (string, bool) {
+	c := certs[i]
+	if i+1 < len(certs) {
+		next := certs[i+1]
+		if isSelfSigned(c) {
+			return fmt.Sprintf("Self-signed root, but #%d follows it — chain is out of order", i+2), false
+		}
+		if err := c.CheckSignatureFrom(next); err == nil {
+			return fmt.Sprintf("Signed by #%d", i+2), true
+		}
+		if !bytes.Equal(c.RawIssuer, next.RawSubject) {
+			return fmt.Sprintf("Issuer does not match subject of #%d — chain is out of order or incomplete", i+2), false
+		}
+		return fmt.Sprintf("Signature does not verify against #%d", i+2), false
+	}
+	if isSelfSigned(c) {
+		return "Self-signed — chain ends at a root", true
+	}
+	return "Issuer is not present in this input — chain is incomplete", false
+}
+
+func isSelfSigned(c *x509.Certificate) bool {
+	return bytes.Equal(c.RawSubject, c.RawIssuer) && c.CheckSignatureFrom(c) == nil
+}
+
+func validity(c *x509.Certificate, now time.Time) (string, string) {
+	switch {
+	case now.Before(c.NotBefore):
+		return "Not yet valid — becomes valid in " + humanize(c.NotBefore.Sub(now)), "error"
+	case now.After(c.NotAfter):
+		return "EXPIRED " + humanize(now.Sub(c.NotAfter)) + " ago", "error"
+	default:
+		left := c.NotAfter.Sub(now)
+		text := "Valid — expires in " + humanize(left)
+		if left < 30*24*time.Hour {
+			return text, "warn"
+		}
+		return text, "ok"
+	}
+}
+
+func keyDescription(c *x509.Certificate) string {
+	switch k := c.PublicKey.(type) {
+	case *rsa.PublicKey:
+		return fmt.Sprintf("RSA %d bits (exponent %d)", k.N.BitLen(), k.E)
+	case *ecdsa.PublicKey:
+		return fmt.Sprintf("ECDSA %s (%d bits)", k.Curve.Params().Name, k.Curve.Params().BitSize)
+	case ed25519.PublicKey:
+		return "Ed25519 (256 bits)"
+	case *dsa.PublicKey:
+		return fmt.Sprintf("DSA %d bits", k.P.BitLen())
+	default:
+		return c.PublicKeyAlgorithm.String()
+	}
+}
+
+var keyUsageNames = []struct {
+	bit  x509.KeyUsage
+	name string
+}{
+	{x509.KeyUsageDigitalSignature, "Digital signature"},
+	{x509.KeyUsageContentCommitment, "Content commitment (non-repudiation)"},
+	{x509.KeyUsageKeyEncipherment, "Key encipherment"},
+	{x509.KeyUsageDataEncipherment, "Data encipherment"},
+	{x509.KeyUsageKeyAgreement, "Key agreement"},
+	{x509.KeyUsageCertSign, "Certificate signing"},
+	{x509.KeyUsageCRLSign, "CRL signing"},
+	{x509.KeyUsageEncipherOnly, "Encipher only"},
+	{x509.KeyUsageDecipherOnly, "Decipher only"},
+}
+
+func keyUsages(u x509.KeyUsage) []string {
+	var out []string
+	for _, ku := range keyUsageNames {
+		if u&ku.bit != 0 {
+			out = append(out, ku.name)
+		}
+	}
+	return out
+}
+
+var extKeyUsageNames = map[x509.ExtKeyUsage]string{
+	x509.ExtKeyUsageAny:                            "Any",
+	x509.ExtKeyUsageServerAuth:                     "TLS server authentication",
+	x509.ExtKeyUsageClientAuth:                     "TLS client authentication",
+	x509.ExtKeyUsageCodeSigning:                    "Code signing",
+	x509.ExtKeyUsageEmailProtection:                "Email protection",
+	x509.ExtKeyUsageIPSECEndSystem:                 "IPSec end system",
+	x509.ExtKeyUsageIPSECTunnel:                    "IPSec tunnel",
+	x509.ExtKeyUsageIPSECUser:                      "IPSec user",
+	x509.ExtKeyUsageTimeStamping:                   "Time stamping",
+	x509.ExtKeyUsageOCSPSigning:                    "OCSP signing",
+	x509.ExtKeyUsageMicrosoftServerGatedCrypto:     "Microsoft server gated crypto",
+	x509.ExtKeyUsageNetscapeServerGatedCrypto:      "Netscape server gated crypto",
+	x509.ExtKeyUsageMicrosoftCommercialCodeSigning: "Microsoft commercial code signing",
+	x509.ExtKeyUsageMicrosoftKernelCodeSigning:     "Microsoft kernel code signing",
+}
+
+func extKeyUsages(c *x509.Certificate) []string {
+	var out []string
+	for _, eku := range c.ExtKeyUsage {
+		if name, ok := extKeyUsageNames[eku]; ok {
+			out = append(out, name)
+		} else {
+			out = append(out, fmt.Sprintf("Unrecognised (%d)", eku))
+		}
+	}
+	for _, oid := range c.UnknownExtKeyUsage {
+		out = append(out, oid.String())
+	}
+	return out
+}
+
+func policyOIDs(c *x509.Certificate) []string {
+	var out []string
+	for _, p := range c.Policies {
+		out = append(out, p.String())
+	}
+	return out
+}
+
+func ipStrings(c *x509.Certificate) []string {
+	out := make([]string, 0, len(c.IPAddresses))
+	for _, ip := range c.IPAddresses {
+		out = append(out, ip.String())
+	}
+	return out
+}
+
+func uriStrings(c *x509.Certificate) []string {
+	out := make([]string, 0, len(c.URIs))
+	for _, u := range c.URIs {
+		out = append(out, u.String())
+	}
+	return out
+}
+
+func serialHex(n *big.Int) string {
+	b := n.Bytes()
+	if len(b) == 0 {
+		b = []byte{0}
+	}
+	return hexColons(b)
+}
+
+func hexColons(b []byte) string {
+	if len(b) == 0 {
+		return ""
+	}
+	s := strings.ToUpper(hex.EncodeToString(b))
+	var sb strings.Builder
+	for i := 0; i < len(s); i += 2 {
+		if i > 0 {
+			sb.WriteByte(':')
+		}
+		sb.WriteString(s[i : i+2])
+	}
+	return sb.String()
+}
+
+func encodePEM(c *x509.Certificate) string {
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.Raw}))
+}
+
+func formatTime(t time.Time) string {
+	return t.UTC().Format("2006-01-02 15:04:05 MST")
+}
+
+func humanize(d time.Duration) string {
+	if d < 0 {
+		d = -d
+	}
+	switch {
+	case d < time.Minute:
+		return fmt.Sprintf("%d seconds", int(d.Seconds()))
+	case d < time.Hour:
+		return plural(int(d.Minutes()), "minute")
+	case d < 48*time.Hour:
+		return plural(int(d.Hours()), "hour")
+	case d < 90*24*time.Hour:
+		return plural(int(d.Hours()/24), "day")
+	case d < 730*24*time.Hour:
+		return fmt.Sprintf("%s (%s)", plural(int(d.Hours()/24), "day"), plural(int(d.Hours()/24/30), "month"))
+	default:
+		return fmt.Sprintf("%s (%s)", plural(int(d.Hours()/24), "day"), plural(int(d.Hours()/24/365), "year"))
+	}
+}
+
+func plural(n int, unit string) string {
+	if n == 1 {
+		return fmt.Sprintf("1 %s", unit)
+	}
+	return fmt.Sprintf("%d %ss", n, unit)
+}
+
+// nameString keeps long distinguished names readable by spacing out the
+// comma-separated RDNs that pkix.Name.String packs together.
+func nameString(s string) string {
+	if s == "" {
+		return "(empty)"
+	}
+	return s
+}
+
+// shortName is the fallback label for a certificate with no CN, using the
+// first RDN of its subject so the summary table never shows a blank cell.
+func shortName(dn string) string {
+	if dn == "" {
+		return "(no subject)"
+	}
+	if i := strings.Index(dn, ","); i > 0 {
+		return dn[:i]
+	}
+	return dn
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}

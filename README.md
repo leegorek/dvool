@@ -1,0 +1,49 @@
+# dvool — devops tools
+
+A local, web-based tool set for DevOps work. Each tool has its own tab in the
+UI; the home page lists them all.
+
+It is a single static Go binary with the UI embedded in it. On start it listens
+on a loopback port and opens your browser. All data is processed locally in
+that process.
+
+## Tools
+
+| Tool | Description |
+| --- | --- |
+| [cerxplorer](tools/cerxplorer/README.md) | Decode X.509 certificate chains (PEM, base64, PKCS#7) and check how they link. |
+
+## Running
+
+```sh
+go run .          # or: make build && ./dvool
+```
+
+Then open <http://127.0.0.1:8088/> (opened automatically unless `-no-browser`).
+
+| Flag | Default | Meaning |
+| --- | --- | --- |
+| `-addr` | `127.0.0.1:8088` | Listen address. Port `0` picks a free one. |
+| `-no-browser` | off | Don't open a browser on start. |
+
+## Building portable binaries
+
+```sh
+make cross
+```
+
+Produces static binaries for Linux and macOS (amd64 and arm64) in `dist/`.
+There is no cgo, so all four cross-compile from any one of those machines, and
+the resulting file needs no runtime installed on the target.
+
+## Layout
+
+```
+main.go              server and tool registry
+tools/<name>/        Go package per tool (Register(mux)) + README.md
+web/index.html       home page; web/nav.js builds the sidebar
+web/<name>/          a tool's UI
+```
+
+To add a tool: create `tools/<name>/` and `web/<name>/`, then add an entry to
+the `tools` registry in `main.go`.

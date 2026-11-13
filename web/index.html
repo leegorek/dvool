@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dvool — devops tools</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+
+  <main>
+    <h1>DevOps tools</h1>
+    <p class="sub">Local DevOps tool set. Everything runs in this process — data never leaves your machine.</p>
+    <section id="tool-list" class="tool-list"></section>
+  </main>
+</div>
+
+<script>
+  document.addEventListener("tools", (e) => {
+    const list = document.getElementById("tool-list");
+    for (const t of e.detail) {
+      const a = document.createElement("a");
+      a.className = "tool-card";
+      a.href = `/${t.slug}/`;
+      const h = document.createElement("h2");
+      h.append(icon(t.icon, 20), document.createTextNode(t.name));
+      const p = document.createElement("p");
+      p.textContent = t.description;
+      a.append(h, p);
+      list.append(a);
+    }
+  });
+</script>
+<script src="/icons.js"></script>
+<script src="/nav.js"></script>
+</body>
+</html>

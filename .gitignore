@@ -1,0 +1,16 @@
+# build output
+/dvool
+/dist/
+
+# local-only, never commit
+/private/
+
+# editors
+.idea/
+.vscode/
+
+# personal Claude Code settings
+.claude/settings.local.json
+
+# generated demo data (run demo/<tool>/gen.sh)
+/demo/*/local/

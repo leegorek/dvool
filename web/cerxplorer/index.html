@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cerxplorer — dvool</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+
+  <main>
+    <h1>cerxplorer</h1>
+    <p class="sub">Paste an X.509 certificate chain and read it back in order. Everything is parsed locally by this process — nothing leaves your machine.</p>
+
+    <div class="pane">
+      <label for="chain">Certificate chain</label>
+      <p class="hint">PEM blocks, base64 (e.g. a Kubernetes <code>tls.crt</code> secret value), DER, a PKCS#7 <code>.p7b</code> bundle, or a Kubernetes Secret (<code>kubectl get secret -o yaml|json</code>, or just its data lines) — the format is detected automatically. A private key pasted with the certificates is checked against them (it never leaves this process). Files (<code>.pem</code>, <code>.crt</code>, <code>.cer</code>, <code>.der</code>, <code>.p7b</code>, <code>.yaml</code>, <code>.json</code>) can be opened or dropped onto the box — text or binary.</p>
+      <div class="drop-wrap" id="drop-wrap">
+        <textarea id="chain" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;MIIF...&#10;-----END CERTIFICATE-----&#10;&#10;or: kubectl get secret my-tls -o jsonpath=&quot;{.data.tls\.crt}&quot;"></textarea>
+        <div class="drop-hint" id="drop-hint" aria-hidden="true">Drop file to decode</div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="decode">Decode</button>
+        <button class="ghost" id="clear">Clear</button>
+        <button class="ghost" id="open">Open file…</button>
+        <input type="file" id="file" hidden>
+        <span class="note">Ctrl+Enter to decode</span>
+        <span id="detected" class="pill end" hidden></span>
+      </div>
+    </div>
+
+    <div id="error" class="error" hidden></div>
+    <section id="results"></section>
+  </main>
+</div>
+
+<script src="/icons.js"></script>
+<script src="/nav.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

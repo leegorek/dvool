@@ -1,0 +1,45 @@
+# cerxplorer demo data
+
+Dummy certificates for presenting cerxplorer. All names are fake
+(`*.dvool.demo`, "dvool Demo … CA") and the keys are throwaway.
+
+Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file, copy everything, paste into the cerxplorer box, press Decode.
+
+| File | What it shows |
+| --- | --- |
+| `01-valid-chain.pem` | Correct leaf → intermediate → root chain; every link green. |
+| `02-wrong-order.pem` | Same chain pasted root-first; the Chain column flags the wrong order. |
+| `03-incomplete-chain.pem` | Leaf only; reports the missing issuer. |
+| `04-expiring-soon.pem` | Leaf expiring in 10 days; amber "Expiring soon". |
+| `05-expired.pem` | Leaf expired on 2025-01-01; red "Expired". |
+| `06-chain-and-key.pem` | Chain plus the leaf's private key; key check: "Matches certificate #1". |
+| `07-key-mismatch.pem` | Chain plus an unrelated key; key check: "Does not match any certificate". |
+| `08-k8s-tls-crt.b64` | One-line base64, as in a Kubernetes TLS secret's `tls.crt`. |
+| `09-bundle-p7b.b64` | Base64 of a PKCS#7 `.p7b` bundle; expanded into its three certificates. |
+| `10-bundle.p7b` | Binary `.p7b` bundle — use **Open file…** or drop it on the box. |
+| `11-bundle-p7b.pem` | The same bundle in PEM form (`-----BEGIN PKCS7-----`); pasteable. |
+| `12-leaf.der` | A single binary DER certificate — open or drop it. |
+| `13-k8s-secret.yaml` | Full `kubectl get secret -o yaml`: name/namespace shown, `tls.crt` + `ca.crt` chained, `tls.key` matches, `keystore.p12` listed as ignored. |
+| `14-k8s-secret.json` | The same as `-o json`. |
+| `15-k8s-secret-snippet.txt` | Only the `tls.crt` / `tls.key` data lines: still detected, no name. |
+| `16-k8s-secret-key-mismatch.yaml` | Secret whose `tls.key` does not match its certificate. |
+| `17-k8s-secret-wrong-ca.yaml` | `ca.crt` is an unrelated CA: "Issuer does not match subject of #3". |
+| `18-k8s-secret-rotated-ca.yaml` | `ca.crt` has the right name but a new key (CA rotated, secret not updated): "Signature does not verify against #3". |
+
+The badge next to Decode shows what was detected and what was inside, e.g.
+`binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.
+
+Fields worth pointing at in the leaf card: DNS/IP SANs, key usage and
+extended key usage, OCSP and issuer URLs, SHA-256 fingerprint, and the PEM
+toggle.
+
+## Generating
+
+The sample files are not in git; generate them into `local/` before a demo:
+
+```sh
+sh demo/cerxplorer/gen.sh
+```
+
+Each run makes fresh keys and dates relative to today (leaf valid 90 days,
+"soon" 10 days), so run it shortly before presenting. Needs `openssl` 3.4+.

@@ -1,0 +1,321 @@
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --border: #dcdfe4;
+  --border-strong: #c3c8d0;
+  --text: #1c1f24;
+  --muted: #5f6773;
+  --accent: #2f6feb;
+  --accent-text: #ffffff;
+  --accent-soft: #eaf0fd;
+  --ok: #157347;
+  --ok-bg: #e8f4ec;
+  --warn: #8a5b00;
+  --warn-bg: #fbf1dc;
+  --error: #b02a2a;
+  --error-bg: #fbe9e9;
+  --row-alt: #fafbfc;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c;
+    --panel: #1b1f26;
+    --border: #2c323c;
+    --border-strong: #3c434f;
+    --text: #e4e7ec;
+    --muted: #9aa3b0;
+    --accent: #4b8bff;
+    --accent-text: #0b0e13;
+    --accent-soft: #1d2a48;
+    --ok: #5fce90;
+    --ok-bg: #16291f;
+    --warn: #e0b355;
+    --warn-bg: #2b2417;
+    --error: #ff8b8b;
+    --error-bg: #2e1a1a;
+    --row-alt: #1f242c;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* ---------- app shell: sidebar + content ---------- */
+
+/* A wrapping row: on narrow screens the sidebar stacks above the content. */
+.app {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 100vh;
+}
+
+.app > main {
+  flex: 999 1 560px;
+  min-width: 0;
+  padding: 28px 32px 64px;
+}
+
+.sidebar {
+  flex: 1 1 220px;
+  max-width: 100%;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+/* On wide screens the sidebar stays fixed at the window height while the
+   content scrolls, so the tool list and local status are always visible. */
+@media (min-width: 801px) {
+  .sidebar {
+    max-width: 240px;
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.logo .mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: var(--accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.nav-heading {
+  padding: 0 10px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.sidebar nav a:hover { color: var(--text); background: var(--bg); }
+.sidebar nav a.active { color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+
+.local-status {
+  margin-top: auto;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+}
+
+.local-status .dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+
+.mono { font-family: var(--mono); }
+
+h1 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: -0.01em;
+}
+
+/* Descriptions use the full line width and only wrap when they run out of room. */
+.sub {
+  margin: 6px 0 20px;
+  color: var(--muted);
+}
+
+/* ---------- input panes ---------- */
+
+.pane {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.pane label {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.hint {
+  margin: 4px 0 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.hint code {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 190px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.actions .note { font-size: 12.5px; color: var(--muted); }
+
+/* Pushes an item (e.g. the "Detected: …" badge) to the far end of .actions. */
+.actions .end { margin-left: auto; }
+
+/* Neutral pill, shared by all tools (tools may add coloured variants). */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+button.ghost {
+  background: transparent;
+  color: var(--muted);
+  border-color: var(--border-strong);
+}
+
+button.small { font-size: 12px; padding: 3px 9px; }
+
+button:hover { filter: brightness(1.08); }
+
+button svg, .pill svg { flex: none; }
+
+/* ---------- errors ---------- */
+
+.error {
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--error);
+  background: var(--error-bg);
+  color: var(--error);
+  border-radius: 8px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+}
+
+/* ---------- home: tool list ---------- */
+
+.tool-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.tool-card {
+  display: block;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.tool-card:hover { border-color: var(--accent); }
+.tool-card p { margin: 0; color: var(--muted); }
+.tool-card h2 { display: flex; align-items: center; gap: 8px; }
+.tool-card h2 svg { color: var(--accent); flex: none; }
