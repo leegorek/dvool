@@ -19,7 +19,7 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `10-bundle.p7b` | Binary `.p7b` bundle — use **Open file…** or drop it on the box. |
 | `11-bundle-p7b.pem` | The same bundle in PEM form (`-----BEGIN PKCS7-----`); pasteable. |
 | `12-leaf.der` | A single binary DER certificate — open or drop it. |
-| `13-k8s-secret.yaml` | Full `kubectl get secret -o yaml`: name/namespace shown, `tls.crt` + `ca.crt` chained, `tls.key` matches, `keystore.p12` listed as ignored. |
+| `13-k8s-secret.yaml` | Full `kubectl get secret -o yaml`: name/namespace shown, `tls.crt` + `ca.crt` chained, `tls.key` matches, `keystore.p12` and `truststore.p12` ask for a password (`demo`), `keystore.jks` listed as ignored. |
 | `14-k8s-secret.json` | The same as `-o json`. |
 | `15-k8s-secret-snippet.txt` | Only the `tls.crt` / `tls.key` data lines: still detected, no name. |
 | `16-k8s-secret-key-mismatch.yaml` | Secret whose `tls.key` does not match its certificate. |
@@ -27,6 +27,7 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `18-k8s-secret-rotated-ca.yaml` | `ca.crt` has the right name but a new key (CA rotated, secret not updated): "Signature does not verify against #3". |
 | `19-self-signed-leaf.pem` | Self-signed dev certificate (`CA:false`): "End-entity (self-signed)", "Self-signed — no issuer needed". |
 | `20-issuer-not-ca.pem` | A certificate signed by a leaf: "Signed by #2, but #2 is not a CA". |
+| `21-k8s-secret-java-stores.yaml` | Java app Secret with only `keystore.p12` + `truststore.p12`: nothing to show until the password `demo` is entered; then the keystore chain, its key match and the truststore root. |
 
 The badge next to Decode shows what was detected and what was inside, e.g.
 `binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.
@@ -38,6 +39,8 @@ toggle.
 The same files work on the command line, e.g.
 `dvool cerxplorer demo/cerxplorer/local/13-k8s-secret.yaml`, or with `-check`
 on `05-expired.pem` / `16-k8s-secret-key-mismatch.yaml` to show exit code 1.
+For the `.p12` entries, pass the password in the environment:
+`CERXPLORER_PASSWORD=demo dvool cerxplorer demo/cerxplorer/local/21-k8s-secret-java-stores.yaml`.
 
 ## Generating
 

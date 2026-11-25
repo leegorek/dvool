@@ -22,6 +22,11 @@ import (
 //go:embed README.md
 var Readme string
 
+// passwordEnv names the environment variable holding the password for a
+// Secret's .p12 / .pfx entries: kept out of the arguments, so it does not
+// show up in shell history or process lists.
+const passwordEnv = "CERXPLORER_PASSWORD"
+
 // usageLine is the one-line synopsis shown in the help and on usage errors.
 const usageLine = "dvool cerxplorer [-v] [-json] [-check] [file]"
 
@@ -65,7 +70,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 2
 	}
 
-	res := ParseBytes(data)
+	res := ParseBytes(data, os.Getenv(passwordEnv))
 	if *asJSON {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
@@ -174,18 +179,6 @@ func statusColor(status string) string {
 	return ""
 }
 
-// linkStatus is the status of a certificate's chain link. A missing issuer
-// of the last certificate is only a warning: the chain stops before the root.
-func linkStatus(c CertInfo, last bool) string {
-	switch {
-	case c.LinkOK:
-		return "ok"
-	case last:
-		return "warn"
-	}
-	return "error"
-}
-
 // cell is one table cell: its text and an optional colour code.
 type cell struct{ text, color string }
 
@@ -238,6 +231,13 @@ func printText(w io.Writer, res Result, color bool) {
 		if len(parts) > 0 {
 			fmt.Fprintln(w, "Secret:", strings.Join(parts, ", "))
 		}
+		for _, st := range s.Stores {
+			result := clean(st.Result)
+			if c := statusColor(st.Status); color && c != "" {
+				result = c + result + ansiReset
+			}
+			fmt.Fprintf(w, "Store %s: %s\n", clean(st.Name), result)
+		}
 	}
 
 	if len(res.Certs) > 0 {
@@ -247,7 +247,7 @@ func printText(w io.Writer, res Result, color bool) {
 			header = append(header, cell{h, ansiBold})
 		}
 		rows := [][]cell{header}
-		for i, c := range res.Certs {
+		for _, c := range res.Certs {
 			cn := c.CommonName
 			if c.Source != "" {
 				cn += " (" + c.Source + ")"
@@ -259,7 +259,7 @@ func printText(w io.Writer, res Result, color bool) {
 				{text: clean(c.KeyInfo)},
 				{text: clean(c.NotAfter)},
 				{clean(c.Validity), statusColor(c.Status)},
-				{clean(c.Link), statusColor(linkStatus(c, i == len(res.Certs)-1))},
+				{clean(c.Link), statusColor(c.LinkStatus)},
 			})
 		}
 		printTable(w, rows, color)
@@ -272,7 +272,11 @@ func printText(w io.Writer, res Result, color bool) {
 			if c := statusColor(k.Status); color && c != "" {
 				result = c + result + ansiReset
 			}
-			fmt.Fprintf(w, "Key #%d: %s — %s\n", k.Index, clean(k.Key), result)
+			key := clean(k.Key)
+			if k.Source != "" {
+				key += " (" + clean(k.Source) + ")"
+			}
+			fmt.Fprintf(w, "Key #%d: %s — %s\n", k.Index, key, result)
 		}
 	}
 }

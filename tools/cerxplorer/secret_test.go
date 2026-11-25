@@ -14,7 +14,7 @@ func TestParseSecret(t *testing.T) {
 	yaml := `apiVersion: v1
 data:
   ca.crt: ` + ca + `
-  keystore.p12: AAAAAAAA
+  keystore.jks: AAAAAAAA
   tls.crt: ` + crt + `
   tls.key: ` + key + `
 kind: Secret
@@ -40,7 +40,7 @@ type: kubernetes.io/tls
 		wantType              string
 		wantEntries, wantIgnr string
 	}{
-		{"YAML", yaml, "web-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt,tls.key", "keystore.p12"},
+		{"YAML", yaml, "web-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt,tls.key", "keystore.jks"},
 		{"compact JSON", json, "api-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt", ""},
 		{"data snippet", snippet, "", "", "", "tls.crt,tls.key", ""},
 	}
@@ -65,7 +65,7 @@ type: kubernetes.io/tls
 	}
 
 	// The whole flow: tls.crt first, then ca.crt; the key is checked.
-	res := Parse(yaml, "", false)
+	res := Parse(Request{Input: yaml})
 	if res.Error != "" || len(res.Certs) != 2 {
 		t.Fatalf("Parse: %+v", res)
 	}
@@ -101,7 +101,6 @@ func TestSecretDecodeErrors(t *testing.T) {
 	}{
 		{"tls.crt not base64", "tls.crt: AAAAA=AA", "tls.crt: not valid base64"},
 		{"tls.crt not a cert", "tls.crt: " + b64("hello world"), "tls.crt: decoded data is not PEM"},
-		{"key only", "tls.key: " + b64(c.leafKeyPEM), "the Secret has no tls.crt or ca.crt with certificates"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -112,5 +111,10 @@ func TestSecretDecodeErrors(t *testing.T) {
 			_, _, _, err := s.Decode()
 			checkErr(t, err, tt.wantErr)
 		})
+	}
+
+	res := Parse(Request{Input: "tls.key: " + b64(c.leafKeyPEM)})
+	if !strings.Contains(res.Error, "the Secret has no tls.crt, ca.crt or .p12 / .pfx entry") {
+		t.Errorf("key only: error = %q", res.Error)
 	}
 }

@@ -83,7 +83,7 @@ func validChain(t *testing.T) testChain {
 
 func TestParseChainAndKey(t *testing.T) {
 	c := validChain(t)
-	res := Parse(c.leafPEM+c.rootPEM+c.leafKeyPEM, "", false)
+	res := Parse(Request{Input: c.leafPEM + c.rootPEM + c.leafKeyPEM})
 	if res.Error != "" {
 		t.Fatalf("unexpected error: %s", res.Error)
 	}
@@ -103,7 +103,7 @@ func TestParseChainAndKey(t *testing.T) {
 
 func TestParseBytesBinary(t *testing.T) {
 	c := validChain(t)
-	res := ParseBytes(c.leafDER)
+	res := ParseBytes(c.leafDER, "")
 	if res.Error != "" || len(res.Certs) != 1 {
 		t.Fatalf("result = %+v", res)
 	}
@@ -116,7 +116,7 @@ func TestProblems(t *testing.T) {
 	expired := newTestChain(t, time.Now().Add(-24*time.Hour))
 	other := validChain(t)
 	// expired leaf, root first (wrong order), and a key that matches nothing
-	res := Parse(expired.rootPEM+expired.leafPEM+other.leafKeyPEM, "", false)
+	res := Parse(Request{Input: expired.rootPEM + expired.leafPEM + other.leafKeyPEM})
 	got := strings.Join(res.Problems(), "\n")
 	for _, want := range []string{"EXPIRED", "out of order", "Does not match"} {
 		if !strings.Contains(got, want) {
@@ -127,7 +127,7 @@ func TestProblems(t *testing.T) {
 
 func TestProblemsChainWithoutRoot(t *testing.T) {
 	c := validChain(t)
-	res := Parse(c.leafPEM, "", false)
+	res := Parse(Request{Input: c.leafPEM})
 	if res.Certs[0].LinkOK {
 		t.Fatal("a leaf without its issuer should report an incomplete chain")
 	}
@@ -213,7 +213,7 @@ func TestPrintTextColor(t *testing.T) {
 	expired := newTestChain(t, time.Now().Add(-24*time.Hour))
 	other := validChain(t)
 	// expired leaf with no issuer in the input, and a key that matches nothing
-	res := Parse(expired.leafPEM+other.leafKeyPEM, "", false)
+	res := Parse(Request{Input: expired.leafPEM + other.leafKeyPEM})
 
 	var plain, colored bytes.Buffer
 	printText(&plain, res, false)

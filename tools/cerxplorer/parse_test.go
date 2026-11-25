@@ -105,13 +105,13 @@ func TestParseFormats(t *testing.T) {
 	c := validChain(t)
 	b64 := base64.StdEncoding.EncodeToString([]byte(c.leafPEM))
 
-	if res := Parse(b64, "pem", false); res.Error == "" {
+	if res := Parse(Request{Input: b64, Format: "pem"}); res.Error == "" {
 		t.Error(`format "pem" should not accept base64 input`)
 	}
-	if res := Parse(b64, "base64", false); res.Error != "" || len(res.Certs) != 1 {
+	if res := Parse(Request{Input: b64, Format: "base64"}); res.Error != "" || len(res.Certs) != 1 {
 		t.Errorf(`format "base64": %+v`, res)
 	}
-	res := Parse(base64.StdEncoding.EncodeToString(c.leafDER), "", true)
+	res := Parse(Request{Input: base64.StdEncoding.EncodeToString(c.leafDER), Binary: true})
 	if res.Format != "binary file → DER" {
 		t.Errorf("binary label = %q", res.Format)
 	}

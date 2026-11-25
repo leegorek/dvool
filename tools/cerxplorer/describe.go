@@ -40,6 +40,7 @@ type CertInfo struct {
 	KeyInfo    string  `json:"keyInfo"`
 	Link       string  `json:"link"`
 	LinkOK     bool    `json:"linkOk"`
+	LinkStatus string  `json:"linkStatus"` // "ok"; "warn": last of its chain, issuer missing; "error"
 	Fields     []Field `json:"fields"`
 	PEM        string  `json:"pem"`
 	Source     string  `json:"source,omitempty"` // Secret data key it came from, e.g. "tls.crt"
@@ -48,12 +49,51 @@ type CertInfo struct {
 // Describe converts a parsed chain into display records, preserving input
 // order and annotating how each certificate relates to the one after it.
 func Describe(certs []*x509.Certificate) []CertInfo {
+	return DescribeChains([][]*x509.Certificate{certs})
+}
+
+// DescribeChains is Describe for several independent chains, e.g. a Secret's
+// tls.crt + ca.crt and its keystore: certificates are numbered across all of
+// them, but each is linked only to the next one in its own chain.
+// A chain whose last issuer is missing from it, but present in another
+// chain (a keystore's intermediate and the truststore's root), links there.
+func DescribeChains(chains [][]*x509.Certificate) []CertInfo {
+	var out []CertInfo
+	var all []*x509.Certificate
+	for _, chain := range chains {
+		out = append(out, describeChain(chain, len(out))...)
+		all = append(all, chain...)
+	}
+	if len(chains) < 2 {
+		return out
+	}
+	last := -1
+	for _, chain := range chains {
+		last += len(chain)
+		info := &out[last]
+		if info.LinkOK {
+			continue
+		}
+		for j, issuer := range all {
+			if j != last && all[last].CheckSignatureFrom(issuer) == nil {
+				info.Link = fmt.Sprintf("Signed by #%d", j+1)
+				info.LinkOK, info.LinkStatus = true, "ok"
+				break
+			}
+		}
+	}
+	return out
+}
+
+// describeChain describes one chain whose first certificate is number
+// first+1 overall.
+func describeChain(certs []*x509.Certificate, first int) []CertInfo {
 	out := make([]CertInfo, 0, len(certs))
 	now := time.Now()
 
 	for i, c := range certs {
 		info := CertInfo{
-			Index:      i + 1,
+			Index:      first + i + 1,
 			Subject:    nameString(c.Subject.String()),
 			CommonName: firstNonEmpty(c.Subject.CommonName, shortName(c.Subject.String())),
 			Issuer:     nameString(c.Issuer.String()),
@@ -63,7 +103,15 @@ func Describe(certs []*x509.Certificate) []CertInfo {
 		}
 		info.Validity, info.Status = validity(c, now)
 		info.Position = position(c)
-		info.Link, info.LinkOK = chainLink(certs, i)
+		info.Link, info.LinkOK = chainLink(certs, i, first)
+		switch {
+		case info.LinkOK:
+			info.LinkStatus = "ok"
+		case i == len(certs)-1: // only a missing issuer breaks the last link
+			info.LinkStatus = "warn"
+		default:
+			info.LinkStatus = "error"
+		}
 		info.Fields = fields(c, now)
 		out = append(out, info)
 	}
@@ -151,28 +199,30 @@ func position(c *x509.Certificate) string {
 
 // chainLink reports whether this certificate is actually signed by the next
 // one in the input, which is what makes a pasted chain valid or broken.
-func chainLink(certs []*x509.Certificate, i int) (string, bool) {
+// first is the overall index of certs[0], for the "#N" in the messages.
+func chainLink(certs []*x509.Certificate, i, first int) (string, bool) {
 	c := certs[i]
+	n := first + i + 2 // number of the next certificate
 	if i+1 < len(certs) {
 		next := certs[i+1]
 		if isSelfSigned(c) {
-			return fmt.Sprintf("Self-signed, but #%d follows it — chain is out of order", i+2), false
+			return fmt.Sprintf("Self-signed, but #%d follows it — chain is out of order", n), false
 		}
 		if err := c.CheckSignatureFrom(next); err == nil {
-			return fmt.Sprintf("Signed by #%d", i+2), true
+			return fmt.Sprintf("Signed by #%d", n), true
 		}
 		// The signature can verify while CheckSignatureFrom still fails:
 		// then the next cert holds the key but may not sign certificates.
 		if next.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil {
 			if !next.IsCA {
-				return fmt.Sprintf("Signed by #%d, but #%d is not a CA", i+2, i+2), false
+				return fmt.Sprintf("Signed by #%d, but #%d is not a CA", n, n), false
 			}
-			return fmt.Sprintf("Signed by #%d, but #%d lacks the certificate signing key usage", i+2, i+2), false
+			return fmt.Sprintf("Signed by #%d, but #%d lacks the certificate signing key usage", n, n), false
 		}
 		if !bytes.Equal(c.RawIssuer, next.RawSubject) {
-			return fmt.Sprintf("Issuer does not match subject of #%d — chain is out of order or incomplete", i+2), false
+			return fmt.Sprintf("Issuer does not match subject of #%d — chain is out of order or incomplete", n), false
 		}
-		return fmt.Sprintf("Signature does not verify against #%d", i+2), false
+		return fmt.Sprintf("Signature does not verify against #%d", n), false
 	}
 	if isSelfSigned(c) {
 		if c.IsCA {

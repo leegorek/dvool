@@ -5,6 +5,8 @@ const results = $("results");
 const errorBox = $("error");
 const chain = $("chain");
 const detected = $("detected");
+const password = $("password");
+const passwordRow = $("password-row");
 
 // Button and drop-hint icons (from /icons.js).
 $("decode").prepend(icon("run", 15));
@@ -16,6 +18,8 @@ $("decode").addEventListener("click", () => parse(chain.value));
 
 $("clear").addEventListener("click", () => {
   chain.value = "";
+  password.value = "";
+  passwordRow.hidden = true;
   render([]);
   showError("");
   showDetected("");
@@ -75,6 +79,14 @@ function toBase64(bytes) {
   return btoa(bin);
 }
 
+// Enter in the password box decodes again with the password.
+password.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    parse(chain.value);
+  }
+});
+
 // Ctrl/Cmd+Enter decodes.
 chain.addEventListener("keydown", (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
@@ -95,10 +107,12 @@ async function parse(input) {
     const res = await fetch("/api/cerxplorer/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input, binary: input === binaryText }),
+      body: JSON.stringify({ input, binary: input === binaryText, password: password.value || undefined }),
     });
     const data = await res.json();
     showDetected(data.format ? "Detected: " + data.format : "");
+    // The password box shows once a Secret has .p12 / .pfx entries.
+    passwordRow.hidden = !(data.secret?.stores?.length || password.value);
     if (data.error) {
       showError(data.error);
       render([]);
@@ -106,6 +120,7 @@ async function parse(input) {
     }
     showError("");
     render(data.certs || [], data.keys || [], data.secret);
+    if (data.secret?.stores?.some((s) => s.status === "warn") && !password.value) password.focus();
   } catch (err) {
     showError("Could not reach the local dvool process: " + err.message);
     render([]);
@@ -150,9 +165,11 @@ function linkContent(c) {
 
 function render(certs, keys = [], secret = null) {
   results.replaceChildren();
+  // A Secret whose stores need a password has no certificates yet, but
+  // still shows what it holds.
+  if (secret) results.append(secretSection(secret));
   if (!certs.length) return;
 
-  if (secret) results.append(secretSection(secret));
   if (keys.length) results.append(keySection(keys));
   results.append(summarySection(certs));
   certs.forEach((c) => results.append(certCard(c)));
@@ -220,6 +237,14 @@ function secretSection(s) {
   row("Type", s.type);
   row("Decoded", (s.entries || []).join(", "));
   row("Ignored", (s.ignored || []).join(", "));
+  (s.stores || []).forEach((st) => {
+    const tr = el("tr");
+    tr.append(el("th", { class: "mono" }, st.name));
+    const td = el("td");
+    td.append(badge(st.status, st.result));
+    tr.append(td);
+    tbody.append(tr);
+  });
   table.append(tbody);
 
   const wrap = el("div", { class: "table-wrap" });
@@ -236,7 +261,10 @@ function keySection(keys) {
 
   const table = el("table", { class: "summary" });
   const hrow = el("tr");
-  ["#", "Key", "Result"].forEach((h) => hrow.append(el("th", {}, h)));
+  const fromSecret = keys.some((k) => k.source);
+  const cols = ["#", "Key", "Result"];
+  if (fromSecret) cols.splice(1, 0, "Source");
+  cols.forEach((h) => hrow.append(el("th", {}, h)));
   const thead = el("thead");
   thead.append(hrow);
   table.append(thead);
@@ -245,6 +273,7 @@ function keySection(keys) {
   keys.forEach((k) => {
     const tr = el("tr");
     tr.append(el("td", {}, String(k.index)));
+    if (fromSecret) tr.append(el("td", { class: "mono" }, k.source || ""));
     tr.append(el("td", {}, k.key));
     const td = el("td");
     td.append(badge(k.status, k.result));

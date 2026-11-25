@@ -5,9 +5,11 @@ Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 ## Next
 
 ## Ideas
-- [ ] `.p12` / `.pfx` entries in secrets (currently listed as ignored)
+- [ ] a `.p12` / `.pfx` file on its own (open / drop / CLI), not only inside a Secret
+- [ ] Java `.jks` keystores in Secrets (still listed as ignored)
 
 ## Done
+- [x] `.p12` / `.pfx` entries in Secrets (keystore, truststore; one password: UI box, `CERXPLORER_PASSWORD`); each source its own chain
 - [x] removed empty `demo/cerxplorer/.claude/`
 - [x] stale doc comment on `nameString` fixed
 - [x] direct tests for parsing: `parse_test.go`, `pkcs7_test.go`, `secret_test.go`, `keys_test.go`, `describe_test.go` (`chainLink`, validity)

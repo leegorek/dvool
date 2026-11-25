@@ -8,6 +8,7 @@
 
 ## Tech Stack
 - backend: Go (module `dvool`), standard library only by default
+- third-party Go modules (each one asked for): `software.sslmate.com/src/go-pkcs12` (cerxplorer: PKCS#12 in Secrets)
 - frontend: plain HTML/CSS/JS, no framework, no build step
 - UI embedded in the binary via `embed`; ships as one static binary
 - build: Makefile (`run`, `build`, `cross` for linux/darwin amd64/arm64)

@@ -25,7 +25,7 @@ func post(t *testing.T, body string) Result {
 
 func request(t *testing.T, input string, binary bool) string {
 	t.Helper()
-	b, err := json.Marshal(parseRequest{Input: input, Binary: binary})
+	b, err := json.Marshal(Request{Input: input, Binary: binary})
 	if err != nil {
 		t.Fatal(err)
 	}

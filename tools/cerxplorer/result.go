@@ -1,6 +1,7 @@
 package cerxplorer
 
 import (
+	"crypto"
 	"crypto/x509"
 	"encoding/base64"
 	"fmt"
@@ -18,13 +19,25 @@ type Result struct {
 	Error  string      `json:"error,omitempty"`
 }
 
+// Request is one input to parse. The API takes it as its JSON body; the
+// command line builds it from a file or stdin.
+type Request struct {
+	Input  string `json:"input"`
+	Format string `json:"format,omitempty"` // "pem", "base64", or empty to autodetect
+	// Binary says Input is a binary file the caller base64-encoded, which
+	// only changes the label.
+	Binary bool `json:"binary,omitempty"`
+	// Password opens a Secret's .p12 / .pfx entries. It is never returned,
+	// stored or logged.
+	Password string `json:"password,omitempty"`
+}
+
 // Parse decodes text input: a certificate chain or a Kubernetes Secret.
-// format is "pem", "base64", or empty to autodetect. binary says the input is
-// a binary file that the caller base64-encoded, which only changes the label.
-func Parse(input, format string, binary bool) Result {
+func Parse(r Request) Result {
+	input, format, binary := r.Input, r.Format, r.Binary
 	if format == "" && !binary {
 		if s, ok := ParseSecret(input); ok {
-			return secretResult(s)
+			return secretResult(s, r.Password)
 		}
 	}
 
@@ -54,27 +67,26 @@ func Parse(input, format string, binary bool) Result {
 }
 
 // ParseBytes decodes the raw contents of a file, text or binary (DER, .p7b),
-// with the format autodetected.
-func ParseBytes(data []byte) Result {
+// with the format autodetected. password opens a Secret's .p12 / .pfx entries.
+func ParseBytes(data []byte, password string) Result {
 	if isText(data) {
-		return Parse(string(data), "", false)
+		return Parse(Request{Input: string(data), Password: password})
 	}
-	return Parse(base64.StdEncoding.EncodeToString(data), "", true)
+	return Parse(Request{Input: base64.StdEncoding.EncodeToString(data), Binary: true})
 }
 
 // Problems lists what is wrong with the result: expired or not yet valid
-// certificates, broken chain links and private keys that match nothing.
-// A chain that simply stops before the root (e.g. leaf + intermediate, the
-// usual server chain) is not a problem: the last certificate's issuer may be
-// missing from the input.
+// certificates, broken chain links, private keys that match nothing and
+// PKCS#12 stores that could not be opened. A chain that simply stops before
+// the root (e.g. leaf + intermediate, the usual server chain) is not a
+// problem: the last certificate's issuer may be missing from the input.
 func (r Result) Problems() []string {
 	var out []string
-	for i, c := range r.Certs {
+	for _, c := range r.Certs {
 		if c.Status == "error" {
 			out = append(out, fmt.Sprintf("certificate #%d (%s): %s", c.Index, c.CommonName, c.Validity))
 		}
-		// The last certificate's link is only ever broken by a missing issuer.
-		if !c.LinkOK && i < len(r.Certs)-1 {
+		if c.LinkStatus == "error" {
 			out = append(out, fmt.Sprintf("certificate #%d (%s): %s", c.Index, c.CommonName, c.Link))
 		}
 	}
@@ -83,23 +95,86 @@ func (r Result) Problems() []string {
 			out = append(out, fmt.Sprintf("key #%d: %s", k.Index, k.Result))
 		}
 	}
+	if r.Secret != nil {
+		for _, st := range r.Secret.Stores {
+			if st.Status == "error" {
+				out = append(out, fmt.Sprintf("%s: %s", st.Name, st.Result))
+			}
+		}
+	}
 	return out
 }
 
 // secretResult decodes a Kubernetes Secret and runs the usual chain and key
-// checks on its tls.crt, ca.crt and tls.key.
-func secretResult(s *Secret) Result {
+// checks. Each source is its own chain: tls.crt + ca.crt, each keystore, and
+// each truststore certificate. Keys (tls.key and those in keystores) are
+// matched against all certificates.
+func secretResult(s *Secret, password string) Result {
 	res := Result{Format: s.Label(), Secret: &s.Info}
 	certs, sources, keyPEM, err := s.Decode()
 	if err != nil {
 		res.Error = err.Error()
 		return res
 	}
-	res.Certs = Describe(certs)
+
+	var chains [][]*x509.Certificate
+	if len(certs) > 0 {
+		chains = append(chains, certs)
+	}
+	type storeKey struct {
+		source string
+		key    crypto.Signer
+	}
+	var keys []storeKey
+	for _, name := range s.stores {
+		data, err := decodeBase64(s.values[name])
+		if err != nil {
+			s.Info.Stores = append(s.Info.Stores, StoreInfo{Name: name, Status: "error", Result: err.Error()})
+			continue
+		}
+		st, info := openStore(name, data, password)
+		s.Info.Stores = append(s.Info.Stores, info)
+		if st == nil {
+			continue
+		}
+		if len(st.chain) > 0 {
+			chains = append(chains, st.chain)
+		}
+		for _, c := range st.trusted {
+			chains = append(chains, []*x509.Certificate{c})
+		}
+		for range len(st.chain) + len(st.trusted) {
+			sources = append(sources, name)
+		}
+		for _, k := range st.keys {
+			keys = append(keys, storeKey{name, k})
+		}
+	}
+
+	if len(chains) == 0 {
+		if len(s.stores) == 0 {
+			res.Error = "the Secret has no tls.crt, ca.crt or .p12 / .pfx entry with certificates"
+		}
+		return res // stores that did not open say why in Secret.Stores
+	}
+
+	var all []*x509.Certificate
+	for _, ch := range chains {
+		all = append(all, ch...)
+	}
+	res.Certs = DescribeChains(chains)
 	for i := range res.Certs {
 		res.Certs[i].Source = sources[i]
 	}
-	res.Keys = CheckKeys(keyPEM, certs)
+	res.Keys = CheckKeys(keyPEM, all)
+	for i := range res.Keys {
+		res.Keys[i].Source = "tls.key"
+	}
+	for _, k := range keys {
+		m := KeyMatch{Index: len(res.Keys) + 1, Source: k.source}
+		matchKey(&m, k.key, all)
+		res.Keys = append(res.Keys, m)
+	}
 	return res
 }
 

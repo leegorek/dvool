@@ -7,18 +7,20 @@ import (
 	"strings"
 )
 
-// secretKeys are the Secret data entries cerxplorer decodes, in the order
-// their certificates are listed: tls.crt (leaf + intermediates) first, then
-// ca.crt, so the chain link check runs leaf → … → CA.
+// secretKeys are the PEM Secret data entries cerxplorer decodes, in the
+// order their certificates are listed: tls.crt (leaf + intermediates) first,
+// then ca.crt, so the chain link check runs leaf → … → CA. PKCS#12 entries
+// (*.p12, *.pfx) follow, in input order.
 var secretKeys = []string{"tls.crt", "ca.crt", "tls.key"}
 
 // SecretInfo describes a Kubernetes Secret found in the input.
 type SecretInfo struct {
-	Name      string   `json:"name,omitempty"`
-	Namespace string   `json:"namespace,omitempty"`
-	Type      string   `json:"type,omitempty"`
-	Entries   []string `json:"entries"`           // decoded data keys, e.g. tls.crt
-	Ignored   []string `json:"ignored,omitempty"` // other file-like keys, e.g. keystore.p12
+	Name      string      `json:"name,omitempty"`
+	Namespace string      `json:"namespace,omitempty"`
+	Type      string      `json:"type,omitempty"`
+	Entries   []string    `json:"entries"`           // decoded data keys, e.g. tls.crt, keystore.p12
+	Ignored   []string    `json:"ignored,omitempty"` // other file-like keys, e.g. keystore.jks
+	Stores    []StoreInfo `json:"stores,omitempty"`  // PKCS#12 entries and whether they opened
 }
 
 // Secret is a parsed Kubernetes Secret: its info plus the raw base64 values
@@ -26,6 +28,7 @@ type SecretInfo struct {
 type Secret struct {
 	Info   SecretInfo
 	values map[string]string
+	stores []string // PKCS#12 data keys, in input order; values in values
 }
 
 var (
@@ -33,6 +36,9 @@ var (
 	// follow directly, so managedFields ("f:tls.crt: {}") and the escaped JSON
 	// in last-applied-configuration annotations do not match.
 	reSecretEntry = regexp.MustCompile(`"?(tls\.crt|ca\.crt|tls\.key)"?[ \t]*:[ \t]*"?([A-Za-z0-9+/=]{4,})`)
+
+	// PKCS#12 entries, e.g. keystore.p12, truststore.pfx; same rules.
+	reStoreEntry = regexp.MustCompile(`"?([A-Za-z0-9_.-]+\.(?:p12|pfx))"?[ \t]*:[ \t]*"?([A-Za-z0-9+/=]{4,})`)
 
 	// Other entries that look like files, e.g. keystore.p12, truststore.jks.
 	reFileEntry = regexp.MustCompile(`"?([A-Za-z0-9_.-]+\.(?:p12|pfx|jks|pem|crt|key|der|cer))"?[ \t]*:[ \t]*"?[A-Za-z0-9+/=]{4,}`)
@@ -50,7 +56,8 @@ func ParseSecret(in string) (*Secret, bool) {
 		return nil, false
 	}
 	matches := reSecretEntry.FindAllStringSubmatch(in, -1)
-	if len(matches) == 0 {
+	storeMatches := reStoreEntry.FindAllStringSubmatch(in, -1)
+	if len(matches) == 0 && len(storeMatches) == 0 {
 		return nil, false
 	}
 
@@ -63,6 +70,13 @@ func ParseSecret(in string) (*Secret, bool) {
 	for _, k := range secretKeys {
 		if _, ok := s.values[k]; ok {
 			s.Info.Entries = append(s.Info.Entries, k)
+		}
+	}
+	for _, m := range storeMatches {
+		if _, dup := s.values[m[1]]; !dup {
+			s.values[m[1]] = m[2]
+			s.stores = append(s.stores, m[1])
+			s.Info.Entries = append(s.Info.Entries, m[1])
 		}
 	}
 	for _, m := range reFileEntry.FindAllStringSubmatch(in, -1) {
@@ -107,9 +121,10 @@ func metadataField(meta, field string) string {
 	return ""
 }
 
-// Decode decodes the Secret's entries. It returns the certificates (tls.crt
-// first, then ca.crt), the data key each certificate came from, and the
-// decoded tls.key text for the key check (empty if there is none).
+// Decode decodes the Secret's PEM entries. It returns the certificates
+// (tls.crt first, then ca.crt), the data key each certificate came from, and
+// the decoded tls.key text for the key check (empty if there is none).
+// PKCS#12 entries are opened by secretResult, which has the password.
 func (s *Secret) Decode() ([]*x509.Certificate, []string, string, error) {
 	var (
 		certs   []*x509.Certificate
@@ -143,9 +158,6 @@ func (s *Secret) Decode() ([]*x509.Certificate, []string, string, error) {
 		keyPEM = string(b)
 	}
 
-	if len(certs) == 0 {
-		return nil, nil, keyPEM, fmt.Errorf("the Secret has no tls.crt or ca.crt with certificates")
-	}
 	return certs, sources, keyPEM, nil
 }
 

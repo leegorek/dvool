@@ -14,10 +14,11 @@ import (
 // KeyMatch is the result of checking one private key found in the input
 // against the certificates found next to it.
 type KeyMatch struct {
-	Index  int    `json:"index"`  // 1-based, in input order
-	Key    string `json:"key"`    // "EC P-256", "RSA 2048 bits", ...
-	Result string `json:"result"` // human-readable outcome
-	Status string `json:"status"` // "ok", "error" or "warn"
+	Index  int    `json:"index"`            // 1-based, in input order
+	Key    string `json:"key"`              // "EC P-256", "RSA 2048 bits", ...
+	Result string `json:"result"`           // human-readable outcome
+	Status string `json:"status"`           // "ok", "error" or "warn"
+	Source string `json:"source,omitempty"` // Secret data key it came from, e.g. "tls.key"
 }
 
 // CheckKeys finds private keys in the input (plain PEM, or base64-wrapped
@@ -57,6 +58,11 @@ func checkKey(m *KeyMatch, b *pem.Block, certs []*x509.Certificate) {
 		m.Result = "Could not read key: " + err.Error()
 		return
 	}
+	matchKey(m, signer, certs)
+}
+
+// matchKey reports which certificate's public key belongs to signer.
+func matchKey(m *KeyMatch, signer crypto.Signer, certs []*x509.Certificate) {
 	m.Key = keyName(signer.Public())
 
 	type equaler interface{ Equal(crypto.PublicKey) bool }

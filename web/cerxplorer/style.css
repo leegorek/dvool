@@ -181,3 +181,25 @@ details.pem pre {
 /* ---------- private key check ---------- */
 
 .keys, .secret { margin-bottom: 26px; }
+
+/* password box for a Secret's .p12 / .pfx entries, shown when it has some */
+.password-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.password-row label { font-weight: 600; font-size: 13px; }
+.password-row input {
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  min-width: 0;
+  flex: 0 1 220px;
+}
+.password-row input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.password-row .note { font-size: 12.5px; color: var(--muted); }

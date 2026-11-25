@@ -94,21 +94,26 @@ openssl x509 -in leaf.pem -outform DER -out "$out/12-leaf.der"
 
 # --- Kubernetes Secrets -------------------------------------------------------------
 # tls.crt = leaf + intermediate, ca.crt = root, tls.key = leaf key, as
-# cert-manager writes them. The YAML mimics `kubectl get secret -o yaml`,
-# including a label called "name", managedFields and a keystore.p12 entry
-# (listed as ignored), to show the parser picks the right fields.
+# cert-manager writes them, plus keystore.p12 / truststore.p12 (password
+# "demo") and a keystore.jks entry (listed as ignored). The YAML mimics
+# `kubectl get secret -o yaml`, including a label called "name" and
+# managedFields, to show the parser picks the right fields.
 b64() { base64 < "$1" | tr -d '\n'; }
 cat leaf.pem int.pem > tls.crt
-openssl pkcs12 -export -in leaf.pem -inkey leaf.key -passout pass:demo -out keystore.p12
+openssl pkcs12 -export -in leaf.pem -inkey leaf.key -certfile int.pem -name www -passout pass:demo -out keystore.p12
+# Java truststore: trusted certificates only, marked as trust anchors.
+openssl pkcs12 -export -nokeys -in root.pem -jdktrust anyExtendedKeyUsage -passout pass:demo -out truststore.p12
 
 secret_yaml() { # <name> <key-file> [ca-file]
   cat <<EOF
 apiVersion: v1
 data:
   ca.crt: $(b64 "${3:-root.pem}")
+  keystore.jks: /u3+7QAAAAIAAAAA
   keystore.p12: $(b64 keystore.p12)
   tls.crt: $(b64 tls.crt)
   tls.key: $(b64 "$2")
+  truststore.p12: $(b64 truststore.p12)
 kind: Secret
 metadata:
   annotations:
@@ -193,5 +198,18 @@ openssl req -x509 -new -key leaf.key -days 90 -sha256 \
 key EC -pkeyopt ec_paramgen_curve:P-256 -out child.key
 sign child.key "/C=PL/O=dvool Demo/CN=child.dvool.demo" leaf.ext leaf.pem leaf.key child.pem -days 90
 cat child.pem leaf.pem > "$out/20-issuer-not-ca.pem"
+
+# A Java app's Secret: only keystore.p12 + truststore.p12, same password.
+cat > "$out/21-k8s-secret-java-stores.yaml" <<EOF
+apiVersion: v1
+data:
+  keystore.p12: $(b64 keystore.p12)
+  truststore.p12: $(b64 truststore.p12)
+kind: Secret
+metadata:
+  name: java-app-stores
+  namespace: dvool-demo
+type: Opaque
+EOF
 
 echo "demo files written to $out"

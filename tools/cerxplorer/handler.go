@@ -23,19 +23,13 @@ const maxRequest = 2 * maxInput
 // errTooLarge is the error for an input over maxInput.
 var errTooLarge = errors.New("input is larger than 4 MiB — a certificate chain is a few KB")
 
-type parseRequest struct {
-	Input  string `json:"input"`
-	Format string `json:"format,omitempty"` // "pem", "base64", or empty to autodetect
-	Binary bool   `json:"binary,omitempty"` // input is a binary file the UI base64-encoded
-}
-
 // Register adds the cerxplorer API routes to mux under /api/cerxplorer/.
 func Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/cerxplorer/parse", handleParse)
 }
 
 func handleParse(w http.ResponseWriter, r *http.Request) {
-	var req parseRequest
+	var req Request
 	body := http.MaxBytesReader(w, r.Body, maxRequest)
 	if err := json.NewDecoder(body).Decode(&req); err != nil {
 		var tooBig *http.MaxBytesError
@@ -55,7 +49,7 @@ func handleParse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, Parse(req.Input, req.Format, req.Binary))
+	writeJSON(w, Parse(req))
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

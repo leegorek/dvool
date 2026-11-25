@@ -160,7 +160,7 @@ func TestChainLink(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := chainLink(tt.certs, 0)
+			got, ok := chainLink(tt.certs, 0, 0)
 			if got != tt.want || ok != tt.wantOK {
 				t.Errorf("chainLink = %q, %v; want %q, %v", got, ok, tt.want, tt.wantOK)
 			}
@@ -188,5 +188,28 @@ func TestValidity(t *testing.T) {
 				t.Errorf("validity = %q, %q; want prefix %q, %q", text, status, tt.wantPrefix, tt.wantStatus)
 			}
 		})
+	}
+}
+
+// A chain that stops short links to its issuer in another chain, e.g. a
+// keystore's leaf and the truststore's root.
+func TestDescribeChainsAcrossChains(t *testing.T) {
+	a, b := validChain(t), validChain(t)
+	parse := func(der []byte) *x509.Certificate {
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	leafA, rootA, rootB := parse(a.leafDER), parse(a.rootDER), parse(b.rootDER)
+
+	got := DescribeChains([][]*x509.Certificate{{leafA}, {rootA}})
+	if got[0].Link != "Signed by #2" || got[0].LinkStatus != "ok" || got[1].LinkStatus != "ok" {
+		t.Errorf("issuer in another chain: %q (%s), %q (%s)", got[0].Link, got[0].LinkStatus, got[1].Link, got[1].LinkStatus)
+	}
+	got = DescribeChains([][]*x509.Certificate{{leafA}, {rootB}})
+	if got[0].LinkStatus != "warn" {
+		t.Errorf("no issuer anywhere: %q (%s)", got[0].Link, got[0].LinkStatus)
 	}
 }
