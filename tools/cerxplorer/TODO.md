@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] cap PKCS#12 PBKDF2 iterations: go-pkcs12 takes the count from the file, so a crafted `.p12` (≈2³¹ iterations) hangs the server or a CI `-check`; read the counts first (MAC + PBES2/PBE params) and reject above ~10 million
 - [ ] UI chain link colour from `linkStatus`: "issuer missing" at the end of a chain is red in the UI (`linkOk`), yellow in the CLI and README; add a `link-warn` style
 - [ ] docs: README "API" and `AGENTS.md` API line miss `stores` in the response; `result.go` comments (`Result.Stores`, `Request.Password`, `Parse`, `ParseBytes`) say PKCS#12 only, not JKS
 
@@ -23,6 +22,7 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 ## Ideas
 
 ## Done
+- [x] PKCS#12 iteration cap (1 000 000, MAC + PBE / PBKDF2 params in the readable parts) so a crafted file cannot hang the tool
 - [x] Java `.jks` keystores (in Secrets and on their own); JCEKS reported as unsupported
 - [x] a `.p12` / `.pfx` file on its own (open / drop / paste base64 / CLI)
 - [x] `.p12` / `.pfx` entries in Secrets (keystore, truststore; one password: UI box, `CERXPLORER_PASSWORD`); each source its own chain

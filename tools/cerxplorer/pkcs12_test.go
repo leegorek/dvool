@@ -1,6 +1,7 @@
 package cerxplorer
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/x509"
 	"encoding/base64"
@@ -201,5 +202,52 @@ func TestIsPKCS12(t *testing.T) {
 		if got := isPKCS12(tt.in); got != tt.want {
 			t.Errorf("%s: isPKCS12 = %v, want %v", name, got, tt.want)
 		}
+	}
+}
+
+func TestIterationCap(t *testing.T) {
+	old := maxPBEIterations
+	maxPBEIterations = 4000
+	defer func() { maxPBEIterations = old }()
+	c := validChain(t)
+
+	for name, enc := range map[string]*pkcs12.Encoder{
+		"PBES2 (Modern2023)":  pkcs12.Modern2023,
+		"PBMAC1 (Modern2026)": pkcs12.Modern2026,
+		"legacy 3DES":         pkcs12.LegacyDES,
+		"legacy RC2":          pkcs12.LegacyRC2,
+	} {
+		t.Run(name, func(t *testing.T) {
+			ok, _ := stores(t, c, enc, "demo") // 2048 iterations
+			if _, info := openStore("ks.p12", ok, "demo"); info.Status != "ok" {
+				t.Errorf("2048 iterations: %+v", info)
+			}
+			high, _ := stores(t, c, enc.WithIterations(5000), "demo")
+			_, info := openStore("ks.p12", high, "demo")
+			want := "Not opened: the file asks for 5000 key derivation iterations, more than the 4000 allowed"
+			if info.Status != "error" || info.Result != want {
+				t.Errorf("5000 iterations: %+v", info)
+			}
+		})
+	}
+}
+
+// The cap is checked before any key derivation: a file whose counts were
+// raised in place (so its MAC no longer verifies) is refused for the count,
+// not for the password.
+func TestIterationCapBeforeDecoding(t *testing.T) {
+	old := maxPBEIterations
+	maxPBEIterations = 30000
+	defer func() { maxPBEIterations = old }()
+	c := validChain(t)
+
+	ks, _ := stores(t, c, pkcs12.Modern, "demo")
+	patched := bytes.ReplaceAll(ks, []byte{0x02, 0x02, 0x08, 0x00}, []byte{0x02, 0x02, 0x7f, 0xff}) // 2048 → 32767
+	if bytes.Equal(patched, ks) {
+		t.Fatal("no iteration count found to patch")
+	}
+	_, info := openStore("ks.p12", patched, "demo")
+	if info.Status != "error" || !strings.Contains(info.Result, "32767 key derivation iterations") {
+		t.Errorf("patched: %+v", info)
 	}
 }

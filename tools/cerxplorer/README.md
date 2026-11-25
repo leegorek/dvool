@@ -213,6 +213,10 @@ yet valid.
 
 ## Limits
 
+- A PKCS#12 file that asks for more than 1 000 000 key derivation
+  iterations (real files use 2048 to a few hundred thousand) is not opened,
+  so a crafted file cannot keep the tool busy for hours. Only the readable
+  parts are checked; settings inside already encrypted data are not.
 - JCEKS keystores (`.jceks`) are not read; convert them to PKCS#12 with
   `keytool -importkeystore`. In a `.jks`, every private key must use the
   store password.

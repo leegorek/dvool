@@ -8,6 +8,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"math/big"
 	"strings"
 
 	"software.sslmate.com/src/go-pkcs12"
@@ -41,6 +42,10 @@ func openStore(name string, data []byte, password string) (*store, StoreInfo) {
 	info := StoreInfo{Name: name}
 	if bytes.HasPrefix(data, jceksMagic) {
 		info.Status, info.Result = "error", "JCEKS keystores are not supported — convert to PKCS#12 with keytool -importkeystore"
+		return nil, info
+	}
+	if err := checkIterations(data); err != nil {
+		info.Status, info.Result = "error", "Not opened: "+err.Error()
 		return nil, info
 	}
 	passwords := []string{password}
@@ -194,4 +199,104 @@ func storeKind(b []byte) string {
 		return "JCEKS"
 	}
 	return ""
+}
+
+// maxPBEIterations caps the key derivation work a PKCS#12 file may ask for.
+// go-pkcs12 takes the iteration counts from the file, so a crafted file
+// could keep it busy for hours. Real files use 2048 (OpenSSL), 10000 (Java)
+// or a few hundred thousand; each store may be decoded several times. A
+// variable, so tests can lower it.
+var maxPBEIterations = 1_000_000
+
+var (
+	oidPKCS12PBE = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 12, 1} // prefix of the PKCS#12 PBE algorithms
+	oidPBKDF2    = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 5, 12} // also inside PBES2 and PBMAC1
+)
+
+// checkIterations refuses a PKCS#12 file that asks for more than
+// maxPBEIterations key derivation rounds anywhere in its readable parts:
+// the MAC, and PBE / PBKDF2 parameters of encrypted data and keys. Bags
+// inside encrypted data are only checked by go-pkcs12 itself.
+func checkIterations(der []byte) error {
+	limit := big.NewInt(int64(maxPBEIterations))
+	highest := new(big.Int)
+	note := func(n *big.Int) {
+		if n != nil && n.Cmp(highest) > 0 {
+			highest.Set(n)
+		}
+	}
+
+	var pfx struct {
+		Version  int
+		AuthSafe asn1.RawValue
+		MacData  struct {
+			Mac        asn1.RawValue
+			Salt       []byte
+			Iterations *big.Int `asn1:"optional"`
+		} `asn1:"optional"`
+	}
+	if _, err := asn1.Unmarshal(der, &pfx); err == nil {
+		note(pfx.MacData.Iterations)
+	}
+	scanIterations(der, 0, note)
+
+	if highest.Cmp(limit) > 0 {
+		return fmt.Errorf("the file asks for %s key derivation iterations, more than the %d allowed", highest, maxPBEIterations)
+	}
+	return nil
+}
+
+// scanIterations walks DER elements, descending into constructed ones and
+// into OCTET STRINGs (PKCS#12 wraps its contents in them), and reports the
+// iteration count of every PKCS#12 PBE or PBKDF2 algorithm identifier.
+func scanIterations(b []byte, depth int, note func(*big.Int)) {
+	if depth > 32 {
+		return
+	}
+	for len(b) > 0 {
+		var v asn1.RawValue
+		rest, err := asn1.Unmarshal(b, &v)
+		if err != nil {
+			return
+		}
+		b = rest
+		switch {
+		case v.IsCompound:
+			if v.Class == asn1.ClassUniversal && v.Tag == asn1.TagSequence {
+				note(algorithmIterations(v.Bytes))
+			}
+			scanIterations(v.Bytes, depth+1, note)
+		case v.Class == asn1.ClassUniversal && v.Tag == asn1.TagOctetString:
+			scanIterations(v.Bytes, depth+1, note)
+		}
+	}
+}
+
+// algorithmIterations returns the iteration count if body is an
+// AlgorithmIdentifier of a PKCS#12 PBE algorithm (params: salt, iterations)
+// or PBKDF2 (params: salt, iterationCount, ...), else nil.
+func algorithmIterations(body []byte) *big.Int {
+	var oid asn1.ObjectIdentifier
+	rest, err := asn1.Unmarshal(body, &oid)
+	if err != nil {
+		return nil
+	}
+	isPBE := len(oid) == len(oidPKCS12PBE)+1 && oid[:len(oidPKCS12PBE)].Equal(oidPKCS12PBE)
+	if !isPBE && !oid.Equal(oidPBKDF2) {
+		return nil
+	}
+	var params asn1.RawValue
+	if _, err := asn1.Unmarshal(rest, &params); err != nil || params.Tag != asn1.TagSequence {
+		return nil
+	}
+	var salt asn1.RawValue
+	rest, err = asn1.Unmarshal(params.Bytes, &salt)
+	if err != nil {
+		return nil
+	}
+	n := new(big.Int)
+	if _, err := asn1.Unmarshal(rest, &n); err != nil {
+		return nil
+	}
+	return n
 }
