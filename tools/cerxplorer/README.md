@@ -1,26 +1,106 @@
 # cerxplorer — certificate explorer
 
-A dvool tool for reading X.509 certificate chains. Paste a chain in, get
-every certificate decoded into a readable table, in the order you supplied it.
+Reads X.509 certificate chains: decodes every certificate in the order you
+supplied it, checks how the chain links, and tells you which certificate a
+private key belongs to. Everything is parsed locally; nothing is sent
+anywhere.
 
-Certificates are parsed in-process by Go's standard `crypto/x509`; nothing is
-sent anywhere and the tool makes no outbound connections.
+<!-- The intro above and the sections Input, Output, Command line and Web UI
+     are also the tool's built-in help (`dvool cerxplorer -h`). Keep them
+     brief and in simple Markdown; long explanations go under Details. -->
 
-- UI: `web/cerxplorer/` (served at `/cerxplorer/`)
-- API: `POST`  with `{"input": "..."}` (format autodetected; optional `"format": "pem" | "base64"`)
+## Input
 
-## Input formats
+The format is detected automatically:
 
-There is one input box; the format is detected automatically. Input that
-contains `-----BEGIN` is read as PEM, anything else as base64. A badge next to
-the Decode button shows what was detected and what was inside, e.g.
-`base64 → PKCS#7 bundle`. (The API still accepts an explicit
-`"format": "pem" | "base64"` to force one.)
+- PEM chain: one or more `CERTIFICATE` blocks, or a `PKCS7` block
+- base64 of a chain, e.g. the `tls.crt` value of a Kubernetes TLS secret
+- binary files: DER certificate, PKCS#7 bundle (`.p7b`)
+- Kubernetes Secret: `kubectl get secret -o yaml` or `-o json`, or just its
+  data lines (`tls.crt`, `ca.crt`, `tls.key`)
+- private keys next to the certificates (PKCS#8, PKCS#1 RSA, SEC 1 EC)
 
-Files (`.pem`, `.crt`, `.cer`, `.der`, `.p7b`) can be loaded with
-**Open file…** or dropped onto the box. Text files go in unchanged; binary
-ones (which can't be pasted) are base64-encoded by the browser and labelled
-"binary file", and the same detection applies.
+## Output
+
+- what was detected, e.g. `base64 → PKCS#7 bundle`
+- summary, one row per certificate: type (leaf, intermediate CA, root CA),
+  common name, key, expiry and validity
+- chain check: whether each certificate is really signed by the next one, so
+  a wrong order or a missing intermediate is reported
+- private key check: which certificate each key matches, or that it matches
+  none
+- details per certificate: names, SANs, serial, key usage, fingerprints and
+  more
+
+## Command line
+
+The same tool without the web server: give it a file, or pipe the input in.
+
+### Examples
+
+```sh
+dvool cerxplorer chain.pem                            # .pem, .der, .p7b, secret.yaml, ...
+kubectl get secret my-tls -o yaml | dvool cerxplorer  # piped input
+dvool cerxplorer -v chain.pem                         # + main fields per certificate
+dvool cerxplorer -json chain.pem | jq '.certs[0]'     # everything, as JSON
+dvool cerxplorer -check chain.pem && echo ok          # for scripts and CI
+```
+
+### More about the options
+
+- `-v` prints, per certificate: subject, issuer, validity window, serial,
+  SANs, key usage, extended key usage and SHA-256 fingerprint
+- `-json` has everything: all fields and the PEM of each certificate, the
+  same JSON as the API; use it when `-v` is not enough
+- `-check` fails on: an expired or not yet valid certificate, a wrong chain
+  order, a bad signature, a key that matches no certificate
+- `-check` does not fail on: a certificate that expires soon, or a chain that
+  stops before the root (leaf + intermediate, the usual server chain)
+
+### Colours
+
+On a terminal, validity, chain link and key check are coloured:
+
+- green: fine
+- yellow: needs attention (expires within 30 days, chain stops before the
+  root, encrypted key that cannot be checked)
+- red: wrong
+
+There is no colour when the output is piped or `NO_COLOR` is set.
+
+### Exit codes
+
+- `0` parsed (and, with `-check`, nothing wrong)
+- `1` input could not be parsed, or `-check` found problems
+- `2` usage error, or the file could not be read
+
+## Web UI
+
+- paste into the box and press **Decode**, or use **Open file…**, or drop a
+  file onto the box
+- a badge next to Decode shows what was detected
+- the summary table is on top; below it is one card per certificate with all
+  fields and its PEM (with a Copy button)
+
+## API
+
+The web UI is served at `/cerxplorer/` (source: `web/cerxplorer/`).
+
+`POST /api/cerxplorer/parse` with `{"input": "..."}`. The format is
+autodetected; an optional `"format": "pem" | "base64"` forces one. The
+response is `{certs, format, keys, secret, error}`, the same JSON that
+`dvool cerxplorer -json` prints.
+
+## Details
+
+### Input formats
+
+Input that contains `-----BEGIN` is read as PEM, anything else as base64.
+
+In the web UI, files (`.pem`, `.crt`, `.cer`, `.der`, `.p7b`) can be opened
+or dropped. Text files go in unchanged; binary ones (which can't be pasted)
+are base64-encoded by the browser and labelled "binary file", and the same
+detection applies. The command line reads any of them directly.
 
 **PEM chain** — one or more `-----BEGIN CERTIFICATE-----` blocks. `PKCS7`
 blocks are expanded into the certificates they carry. Other block types
@@ -45,7 +125,7 @@ Padded and unpadded, standard and URL-safe base64 alphabets are all accepted,
 and whitespace is ignored, so a wrapped 64-column blob works as well as one
 long line.
 
-## Kubernetes Secrets
+### Kubernetes Secrets
 
 A whole `kubectl get secret -o yaml` or `-o json`, or just a snippet with its
 data lines, is detected as a Secret. `tls.crt`, `ca.crt` and `tls.key` are
@@ -55,7 +135,7 @@ chain check runs leaf → CA, and each one shows which entry it came from.
 and type are shown when present. Other file-like entries (e.g.
 `keystore.p12`) are listed as ignored.
 
-## Private key check
+### Private key check
 
 If the input also contains private keys (PKCS#8, PKCS#1 RSA or SEC 1 EC, in
 PEM or base64-wrapped PEM), each one is compared with the certificates'
@@ -63,21 +143,18 @@ public keys and reported as "Matches certificate #N" or "Does not match any
 certificate". Encrypted keys are reported but cannot be checked. The key is
 only compared in memory; it is never returned, stored or logged.
 
-## What it shows
+### What it shows
 
 Per certificate: subject and issuer DNs, serial (hex and decimal), version,
 validity window with time remaining, public key type and size, signature
 algorithm, all subject alternative names (DNS, IP, email, URI), basic
 constraints, key usage and extended key usage, subject and authority key
 identifiers, certificate policies, name constraints, OCSP responders, issuing
-certificate URLs, CRL distribution points, and SHA-256/SHA-1 fingerprints. The
-raw PEM of each certificate is available under a disclosure toggle, with a
-Copy button.
+certificate URLs, CRL distribution points, and SHA-256/SHA-1 fingerprints.
 
-Above the details is a summary table with one row per certificate, and each
-certificate reports whether it is genuinely signed by the next one in the
-input — so a chain pasted in the wrong order, or missing an intermediate, says
-so explicitly rather than looking fine.
+Each certificate reports whether it is genuinely signed by the next one in
+the input — so a chain pasted in the wrong order, or missing an intermediate,
+says so explicitly rather than looking fine.
 
 Certificates are classified by what they are (self-signed root, intermediate
 CA, end-entity, self-signed end-entity) rather than by their position, so a
@@ -85,6 +162,9 @@ misordered chain still describes each certificate honestly. A self-signed
 certificate is one whose signature verifies with its own key, whether or not
 it is a CA, so a self-signed development certificate is not reported as an
 incomplete chain.
+
+Validity is shown as valid, expiring (less than 30 days left), expired or not
+yet valid.
 
 ## Limits
 

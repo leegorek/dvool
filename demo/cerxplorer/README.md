@@ -34,6 +34,10 @@ Fields worth pointing at in the leaf card: DNS/IP SANs, key usage and
 extended key usage, OCSP and issuer URLs, SHA-256 fingerprint, and the PEM
 toggle.
 
+The same files work on the command line, e.g.
+`dvool cerxplorer demo/cerxplorer/local/13-k8s-secret.yaml`, or with `-check`
+on `05-expired.pem` / `16-k8s-secret-key-mismatch.yaml` to show exit code 1.
+
 ## Generating
 
 The sample files are not in git; generate them into `local/` before a demo:

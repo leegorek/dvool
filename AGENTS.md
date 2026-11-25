@@ -20,14 +20,16 @@
 
 ```
 main.go              server, tool registry
-tools/<name>/        Go package per tool, exposes Register(mux)
-tools/<name>/README.md  tool's functional description (user-facing)
+internal/help/       builds a tool's brief help from its README (sections, Markdown → text)
+tools/<name>/        Go package per tool, exposes Register(mux) and optionally Run (CLI)
+tools/<name>/README.md  tool's functional description (user-facing); single source of the built-in help
 tools/<name>/AGENTS.md  tool's current state + tool-specific rules
 CLAUDE.md files      one line `@AGENTS.md`, so Claude Code loads the AGENTS.md next to it
 tools/<name>/TODO.md    tool's feature backlog
 TODO.md              dvool-level backlog (shell, server, build, new tools)
 web/index.html       home page listing tools; web/nav.js builds the sidebar
 web/icons.js         shared icon set (24×24, stroke, currentColor)
+web/help.js          Help button + panel on a tool page, from GET /api/<name>/help
 web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored)
@@ -35,9 +37,11 @@ API routes           /api/<name>/...
 ```
 
 ## Adding a New Tool
-1. create `tools/<name>/` package with `Register(mux)`, `README.md`, `AGENTS.md` (+ one-line `CLAUDE.md` with `@AGENTS.md`), `TODO.md`
-2. create `web/<name>/` UI (page includes `/nav.js` and `<aside id="sidebar">`)
-3. add the tool to the registry in `main.go` (`Icon`: a name from `web/icons.js`; add one there if needed)
+1. create `tools/<name>/` package with `Register(mux)` (+ `Run` for a command line; HTTP handler and `Run` share one parse function), `README.md`, `AGENTS.md` (+ one-line `CLAUDE.md` with `@AGENTS.md`), `TODO.md`
+   - `README.md` shape: `# title` + short intro, then `## Input`, `## Output`, `## Command line`, `## Web UI` (brief, simple Markdown: lists, code blocks), then `## Details` / `## Limits` for the long form
+   - embed the README in the package and build `-h` from it with `internal/help`; a test checks `help.Required` sections exist
+2. create `web/<name>/` UI (page includes `/nav.js` and `<aside id="sidebar">`; `/help.js` after `/icons.js` for the Help button, which needs an `<h1>` in `<main>`)
+3. add the tool to the registry in `main.go` (`Readme`: the embedded README, served as the UI help; `Icon`: a name from `web/icons.js`; add one there if needed)
 4. add `demo/<name>/gen.sh` (writes to `demo/<name>/local/`) + `README.md` if the tool takes input
 5. add one line to "Tools" below
 
@@ -51,9 +55,12 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 ## Current State (dvool shell)
 - Go server on `127.0.0.1:8088`, UI embedded, one static binary (`make build` / `make cross`)
 - tool registry in `main.go`, served as `GET /api/tools`
+- command line: `dvool <slug> [args]` calls the tool's `Run` (optional registry field) and exits, no server; `dvool` alone starts the web UI
+- help: `dvool help` = `dvool -h`; `dvool help <slug>` = `dvool <slug> -h`; a tool's help page is built from its embedded `README.md` by `internal/help` (intro + chosen `## ` sections, rendered as plain text)
+- UI help: `main.go` serves `GET /api/<slug>/help` for every tool with a `Readme` (Markdown: intro + Input, Output, Web UI, and a pointer to `dvool help <slug>` if the tool has `Run`); `web/help.js` adds a Help button on the title row and a panel under the page description, loads the text on first open, remembers open/closed in `localStorage`, and renders the Markdown subset (h2/h3, paragraphs, lists, code blocks, inline code and bold) with text nodes only
 - home page lists tools as cards (with the tool's icon)
 - browser tab icon `web/favicon.svg` (double o)
-- icons in `web/icons.js`: logo (double o), home, per-tool icon via `Tool.Icon`, default `tool`; shared action and status icons (run, clear, folder, drop, copy, chevron, detect, ok, warn, error, clock, link, link-off, key, lock)
+- icons in `web/icons.js`: logo (double o), home, per-tool icon via `Tool.Icon`, default `tool`; shared action and status icons (run, clear, folder, drop, copy, chevron, detect, ok, warn, error, clock, link, link-off, key, lock, help)
 - sidebar built by `web/nav.js`: tool links, active highlight, "Running locally" + address; sticky on wide screens, stacks above content on narrow
 - shared styles in `web/style.css` (light + dark via `prefers-color-scheme`)
 
@@ -63,12 +70,19 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - after a feature: update the tool's "Current State" in its `AGENTS.md`, its `README.md`, and demo data if behaviour changed
 - one commit per feature, on `main` (branches + PRs once there is a remote)
 
+## Help and README
+- a tool is described in one place: its `README.md`; never write help text in Go or JS
+- the intro and the sections Input, Output, Command line, Web UI are shown as built-in help, so keep them brief; long explanations go under Details
+- the page keeps at most a one-line hint next to an input; details belong in the README and show up in the Help panel
+- README sections shown as help may only use what `web/help.js` and `help.Text` render: `###` headings, paragraphs, `- ` lists, code blocks, inline code, bold (no tables, no nested lists)
+- flags in `-h` come from the flag definitions; the README's "Command line" section must mention each flag (tested)
+
 ## Definition of Done
 - `gofmt -l .` reports nothing
 - `go vet ./...` and `go build ./...` pass
 - `go test ./...` passes (parsing code should have tests)
 - docs, "Current State" and demo data updated if behaviour changed
-- go commands in the sandbox: prefix with `GOCACHE=$TMPDIR/gocache`
+- go commands in the sandbox: prefix with `GOCACHE=${TMPDIR:-/tmp}/gocache` (`TMPDIR` may be unset)
 
 ## Git
 - never commit unless asked

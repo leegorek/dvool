@@ -12,9 +12,19 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - Kubernetes Secret input (`secret.go`): YAML / JSON / data-line snippet; decodes `tls.crt`, `ca.crt`, `tls.key`; shows name, namespace, type, ignored entries (e.g. `keystore.p12`); each cert has a `source`
 - private key check (`keys.go`): PKCS#8 / PKCS#1 / EC keys in the input matched against cert public keys; encrypted keys reported, not checked
 - API: `POST /api/cerxplorer/parse` `{input, format?, binary?}` → `{certs, format, keys, secret, error}`
+- `Parse` / `ParseBytes` (`result.go`) hold the whole parse flow and return `Result`; the API handler and the CLI both call them
+- CLI (`cli.go`, `Run`): `dvool cerxplorer [-v] [-json] [-check] [file]`; file or piped stdin, no server; no file and stdin is a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret line, summary table, key checks; `-json` = same JSON as the API; `-check` exits 1 on `Result.Problems()` (cert status error, broken link, key mismatch; a missing issuer of the last cert is fine, so leaf + intermediate passes); exit 1 on parse error, 2 on usage / read error
 
 ## Rules
 - private keys are only compared in memory: never return, store or log them
+- UI help: Help button on the page (shared `web/help.js`), text from `Readme` via `GET /api/cerxplorer/help`; the input hint on the page is one line, details live in the README
+- CLI help: `-h` (or `dvool help cerxplorer`) prints `printHelp`: README intro, usage + flags from the flag set, then README sections Input, Output, Command line; `README.md` is embedded (`Readme` in `cli.go`); usage errors print only the usage line and a hint, exit 2
+- CLI `-v` (`printDetails`): after the table, one block per cert with a curated set of fields (`detailFields`: subject, issuer, valid from → to, serial hex, SANs, key usage, ext key usage, SHA-256), picked by label from `CertInfo.Fields`; empty ones skipped; everything else only in `-json`
+- CLI colour: STATUS, CHAIN and key results are green / yellow / red (same meaning as the UI badges; yellow chain = last cert's issuer missing), header bold; only when stdout is a terminal and `NO_COLOR` is unset; never in `-json`; table padding is our own (`printTable`) so colour codes do not break alignment
+- `detailFields` picks fields by their label in `describe.go`: renaming a label there means updating it here (the `-v` test catches it)
+- behaviour change → update the brief README sections (they are the `-h` text); new flag → add it to `usageLine`, the README "Command line" section and `TestReadmeMentionsFlags`
+- new parse behaviour goes into `Parse`, never into the handler or the CLI, so both stay the same
+- untrusted input: CLI text output passes certificate data through `clean` (no control characters reach the terminal)
 - untrusted input: the UI renders certificate data with `textContent` only, never `innerHTML`
 - new input type or result → add a sample to `demo/cerxplorer/gen.sh` (output: `demo/cerxplorer/local/`), regenerate, and update `demo/cerxplorer/README.md`
 - badge / label text changes → update `README.md` and the demo README

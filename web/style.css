@@ -169,6 +169,49 @@ h1 {
   letter-spacing: -0.01em;
 }
 
+/* Page title with the Help button (added by /help.js) at the far end. */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Tool help, shown under the title when Help is pressed (/help.js). */
+.help-panel {
+  margin: 0 0 20px;
+  padding: 4px 18px 10px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.help-panel h2 {
+  margin: 14px 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.help-panel h3 { margin: 10px 0 2px; font-size: 13px; }
+.help-panel p { margin: 8px 0; }
+.help-panel ul { margin: 4px 0; padding-left: 20px; }
+.help-panel li { margin: 2px 0; }
+
+.help-panel code, .help-panel pre {
+  font-family: var(--mono);
+  font-size: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+}
+
+.help-panel code { padding: 0 3px; }
+.help-panel pre { margin: 8px 0; padding: 8px 10px; overflow-x: auto; }
+
 /* Descriptions use the full line width and only wrap when they run out of room. */
 .sub {
   margin: 6px 0 20px;

@@ -3,12 +3,10 @@
 package cerxplorer
 
 import (
-	"crypto/x509"
 	"encoding/json"
 	"io"
 	"log"
 	"net/http"
-	"strings"
 )
 
 // maxInput caps a single paste. A chain of a few dozen certificates is well
@@ -21,14 +19,6 @@ type parseRequest struct {
 	Binary bool   `json:"binary,omitempty"` // input is a binary file the UI base64-encoded
 }
 
-type parseResponse struct {
-	Certs  []CertInfo  `json:"certs,omitempty"`
-	Format string      `json:"format,omitempty"` // what was detected/used
-	Keys   []KeyMatch  `json:"keys,omitempty"`   // private keys found and what they match
-	Secret *SecretInfo `json:"secret,omitempty"` // set when the input is a Kubernetes Secret
-	Error  string      `json:"error,omitempty"`
-}
-
 // Register adds the cerxplorer API routes to mux under /api/cerxplorer/.
 func Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/cerxplorer/parse", handleParse)
@@ -38,59 +28,11 @@ func handleParse(w http.ResponseWriter, r *http.Request) {
 	var req parseRequest
 	body := io.LimitReader(r.Body, maxInput)
 	if err := json.NewDecoder(body).Decode(&req); err != nil {
-		writeJSON(w, parseResponse{Error: "could not read request: " + err.Error()})
+		writeJSON(w, Result{Error: "could not read request: " + err.Error()})
 		return
 	}
 
-	if req.Format == "" && !req.Binary {
-		if s, ok := ParseSecret(req.Input); ok {
-			writeJSON(w, secretResponse(s))
-			return
-		}
-	}
-
-	var (
-		certs  []*x509.Certificate
-		format string
-		err    error
-	)
-	switch req.Format {
-	case "pem":
-		certs, err = ParsePEMChain(req.Input)
-		format = DetectFormat(req.Input)
-	case "base64":
-		certs, err = ParseBase64Chain(req.Input)
-		format = DetectFormat(req.Input)
-	default:
-		certs, format, err = ParseChain(req.Input)
-	}
-	// A binary file arrives base64-encoded by the UI; say what it really was.
-	if req.Binary {
-		format = "binary file" + strings.TrimPrefix(format, "base64")
-	}
-	if err != nil {
-		writeJSON(w, parseResponse{Format: format, Error: err.Error()})
-		return
-	}
-
-	writeJSON(w, parseResponse{Certs: Describe(certs), Format: format, Keys: CheckKeys(req.Input, certs)})
-}
-
-// secretResponse decodes a Kubernetes Secret and runs the usual chain and
-// key checks on its tls.crt, ca.crt and tls.key.
-func secretResponse(s *Secret) parseResponse {
-	resp := parseResponse{Format: s.Label(), Secret: &s.Info}
-	certs, sources, keyPEM, err := s.Decode()
-	if err != nil {
-		resp.Error = err.Error()
-		return resp
-	}
-	resp.Certs = Describe(certs)
-	for i := range resp.Certs {
-		resp.Certs[i].Source = sources[i]
-	}
-	resp.Keys = CheckKeys(keyPEM, certs)
-	return resp
+	writeJSON(w, Parse(req.Input, req.Format, req.Binary))
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
