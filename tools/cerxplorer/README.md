@@ -170,6 +170,8 @@ yet valid.
 
 ## Limits
 
+- One input (a paste, a file, or stdin) may be at most 4 MiB, in the web UI
+  and on the command line; larger input is rejected with a clear error.
 - PKCS#7 support extracts the certificate bag only. Signatures and signed
   content in a `.p7b` are not verified — a certificate bundle carries none of
   the context needed to check them.

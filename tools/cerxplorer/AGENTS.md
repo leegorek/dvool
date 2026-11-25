@@ -12,6 +12,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - Kubernetes Secret input (`secret.go`): YAML / JSON / data-line snippet; decodes `tls.crt`, `ca.crt`, `tls.key`; shows name, namespace, type, ignored entries (e.g. `keystore.p12`); each cert has a `source`
 - private key check (`keys.go`): PKCS#8 / PKCS#1 / EC keys in the input matched against cert public keys; encrypted keys reported, not checked
 - API: `POST /api/cerxplorer/parse` `{input, format?, binary?}` → `{certs, format, keys, secret, error}`
+- size limit: `maxInput` (4 MiB) per input, the same in UI (`MAX_FILE`), API and CLI; for `binary` the decoded size counts; request body capped at `maxRequest` (2× for base64 + JSON); over the limit → `errTooLarge`
 - `Parse` / `ParseBytes` (`result.go`) hold the whole parse flow and return `Result`; the API handler and the CLI both call them
 - CLI (`cli.go`, `Run`): `dvool cerxplorer [-v] [-json] [-check] [file]`; file or piped stdin, no server; no file and stdin is a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret line, summary table, key checks; `-json` = same JSON as the API; `-check` exits 1 on `Result.Problems()` (cert status error, broken link, key mismatch; a missing issuer of the last cert is fine, so leaf + intermediate passes); exit 1 on parse error, 2 on usage / read error
 

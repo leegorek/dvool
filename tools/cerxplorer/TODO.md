@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] size limit: a 3 MiB file in the UI exceeds the server's 4 MiB after base64 + JSON ("unexpected EOF"); lower the UI limit and give a clear "too large" error in the handler; align with the CLI limit
 - [ ] direct tests for parsing: `parse.go` (base64 lists, URL-safe, base64-wrapped PEM, `DetectFormat`), `pkcs7.go` (valid / broken / empty bag), `secret.go` (YAML / JSON / snippet, managedFields, name/namespace with labels, ignored entries), `keys.go` (encrypted, PKCS#1, EC), `describe.go` (`chainLink` cases)
 - [ ] fix stale doc comment on `nameString` (`describe.go`)
 - [ ] remove empty `demo/cerxplorer/.claude/`
@@ -12,6 +11,7 @@ Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 - [ ] `.p12` / `.pfx` entries in secrets (currently listed as ignored)
 
 ## Done
+- [x] size limit: 4 MiB per input in UI, API and CLI; clear "larger than 4 MiB" error instead of "unexpected EOF"
 - [x] chain link names the reason when the next cert signed it but is not a CA / lacks cert signing key usage
 - [x] self-signed detection: a self-signed leaf (`CA:false`) is "End-entity (self-signed)", no missing issuer
 - [x] Help panel in the UI (README intro + Input, Output, Web UI); input hint shortened to one line

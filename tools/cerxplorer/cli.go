@@ -130,7 +130,7 @@ func readInput(name string, stdin io.Reader) ([]byte, error) {
 		return nil, err
 	}
 	if len(data) > maxInput {
-		return nil, fmt.Errorf("input is larger than %d bytes — a certificate chain is a few KB", maxInput)
+		return nil, errTooLarge
 	}
 	return data, nil
 }

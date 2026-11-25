@@ -44,7 +44,7 @@ chain.addEventListener("drop", (e) => {
   if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
 });
 
-const MAX_FILE = 3 << 20; // stays under the server's 4 MiB limit after base64
+const MAX_FILE = 4 << 20; // same as the server's input limit (maxInput)
 
 // binaryText is the base64 text of the last binary file loaded, so the
 // backend can label it "binary file" as long as the box still holds it.
