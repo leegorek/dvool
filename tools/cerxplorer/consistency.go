@@ -43,13 +43,23 @@ func checkKeystore(name string, st *store, p secretPEM) *Check {
 	ch := &Check{}
 	want := p.tls[0]
 
-	// The key entry whose certificate is the tls.crt leaf, else the first.
-	chain, keyIndex := st.chains[0], 0
+	// The key entry whose certificate is the tls.crt leaf, else the first
+	// one with a certificate.
+	var chain []*x509.Certificate
+	keyIndex := -1
 	for i, c := range st.chains {
-		if len(c) > 0 && bytes.Equal(c[0].Raw, want.Raw) {
+		if len(c) == 0 {
+			continue
+		}
+		if keyIndex < 0 || bytes.Equal(c[0].Raw, want.Raw) {
 			chain, keyIndex = c, i
+		}
+		if bytes.Equal(c[0].Raw, want.Raw) {
 			break
 		}
+	}
+	if chain == nil {
+		return nil
 	}
 
 	var errs, warns []string

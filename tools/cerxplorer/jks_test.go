@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/x509"
 	"encoding/asn1"
 	"encoding/base64"
 	"encoding/binary"
@@ -200,5 +201,42 @@ func TestIsJKS(t *testing.T) {
 		if got := isJKS(tt.in); got != tt.want {
 			t.Errorf("%s: isJKS = %v, want %v", name, got, tt.want)
 		}
+	}
+}
+
+// A key entry without certificates is refused, not a crash.
+func TestJKSKeyEntryWithoutCertificate(t *testing.T) {
+	c := validChain(t)
+	b, _ := pem.Decode([]byte(c.leafKeyPEM))
+	ks := writeJKS(t, 2, "pw",
+		jksTestEntry{alias: "k", key: b.Bytes, keyPassword: "pw"},
+		jksTestEntry{alias: "root", certs: [][]byte{c.rootDER}})
+
+	res := ParseBytes(ks, "pw")
+	if len(res.Stores) != 1 || res.Stores[0].Status != "error" ||
+		res.Stores[0].Result != `Could not read: private key entry "k" has no certificate` {
+		t.Errorf("alone: %+v", res.Stores)
+	}
+	in := "  tls.crt: " + base64.StdEncoding.EncodeToString([]byte(c.leafPEM)) +
+		"\n  keystore.jks: " + base64.StdEncoding.EncodeToString(ks) + "\n"
+	if res := Parse(Request{Input: in, Password: "pw"}); len(res.Problems()) != 1 {
+		t.Errorf("in a Secret: problems = %v", res.Problems())
+	}
+}
+
+// Empty chains, from any store, are skipped when chains are described.
+func TestDescribeChainsEmptyChain(t *testing.T) {
+	c := validChain(t)
+	leaf, err := x509.ParseCertificate(c.leafDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := x509.ParseCertificate(c.rootDER)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := DescribeChains([][]*x509.Certificate{nil, {leaf}, {}, {root}})
+	if len(got) != 2 || got[0].Link != "Signed by #2" {
+		t.Errorf("got %+v", got)
 	}
 }

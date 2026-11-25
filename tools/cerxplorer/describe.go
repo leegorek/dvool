@@ -69,6 +69,9 @@ func DescribeChains(chains [][]*x509.Certificate) []CertInfo {
 	}
 	last := -1
 	for _, chain := range chains {
+		if len(chain) == 0 {
+			continue
+		}
 		last += len(chain)
 		info := &out[last]
 		if info.LinkOK {

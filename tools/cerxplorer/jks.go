@@ -123,6 +123,9 @@ func parseJKS(b []byte) ([]jksEntry, error) {
 			for j := 0; j < n && r.err == nil; j++ {
 				e.certs = append(e.certs, r.cert(version))
 			}
+			if n == 0 && r.err == nil {
+				r.err = fmt.Errorf("private key entry %q has no certificate", e.alias)
+			}
 		case 2:
 			e.certs = []*x509.Certificate{r.cert(version)}
 		default:
