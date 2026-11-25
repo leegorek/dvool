@@ -14,7 +14,7 @@ func TestParseSecret(t *testing.T) {
 	yaml := `apiVersion: v1
 data:
   ca.crt: ` + ca + `
-  keystore.jks: AAAAAAAA
+  server.der: AAAAAAAA
   tls.crt: ` + crt + `
   tls.key: ` + key + `
 kind: Secret
@@ -40,7 +40,7 @@ type: kubernetes.io/tls
 		wantType              string
 		wantEntries, wantIgnr string
 	}{
-		{"YAML", yaml, "web-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt,tls.key", "keystore.jks"},
+		{"YAML", yaml, "web-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt,tls.key", "server.der"},
 		{"compact JSON", json, "api-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt", ""},
 		{"data snippet", snippet, "", "", "", "tls.crt,tls.key", ""},
 	}

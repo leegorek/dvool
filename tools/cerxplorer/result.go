@@ -49,9 +49,9 @@ func Parse(r Request) Result {
 		label = "binary file" + strings.TrimPrefix(label, "base64")
 	}
 	if format != "pem" {
-		if data, ok := pkcs12Input(input); ok {
+		if data, kind, ok := storeInput(input); ok {
 			var c collected
-			c.addStore("PKCS#12", "", data, r.Password)
+			c.addStore(kind, "", data, r.Password)
 			return c.result(Result{Format: label})
 		}
 	}
@@ -166,13 +166,14 @@ func (c *collected) addStore(name, source string, data []byte, password string) 
 	if st == nil {
 		return
 	}
-	if len(st.chain) > 0 {
-		c.chains = append(c.chains, st.chain)
+	for _, ch := range st.chains {
+		c.chains = append(c.chains, ch)
+		for range ch {
+			c.sources = append(c.sources, source)
+		}
 	}
 	for _, cert := range st.trusted {
 		c.chains = append(c.chains, []*x509.Certificate{cert})
-	}
-	for range len(st.chain) + len(st.trusted) {
 		c.sources = append(c.sources, source)
 	}
 	for _, k := range st.keys {

@@ -19,7 +19,7 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `10-bundle.p7b` | Binary `.p7b` bundle — use **Open file…** or drop it on the box. |
 | `11-bundle-p7b.pem` | The same bundle in PEM form (`-----BEGIN PKCS7-----`); pasteable. |
 | `12-leaf.der` | A single binary DER certificate — open or drop it. |
-| `13-k8s-secret.yaml` | Full `kubectl get secret -o yaml`: name/namespace shown, `tls.crt` + `ca.crt` chained, `tls.key` matches, `keystore.p12` and `truststore.p12` ask for a password (`demo`), `keystore.jks` listed as ignored. |
+| `13-k8s-secret.yaml` | Full `kubectl get secret -o yaml`: name/namespace shown, `tls.crt` + `ca.crt` chained, `tls.key` matches, `keystore.p12` and `truststore.p12` ask for a password (`demo`), `server.der` listed as ignored. |
 | `14-k8s-secret.json` | The same as `-o json`. |
 | `15-k8s-secret-snippet.txt` | Only the `tls.crt` / `tls.key` data lines: still detected, no name. |
 | `16-k8s-secret-key-mismatch.yaml` | Secret whose `tls.key` does not match its certificate. |
@@ -30,6 +30,9 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `21-k8s-secret-java-stores.yaml` | Java app Secret with only `keystore.p12` + `truststore.p12`: nothing to show until the password `demo` is entered; then the keystore chain, its key match and the truststore root. |
 | `22-keystore.p12` | Binary PKCS#12 keystore (password `demo`) — open or drop it: leaf + intermediate, key matches #1. |
 | `23-truststore.p12` | Binary Java truststore (password `demo`): the root CA. |
+| `24-keystore.jks` | Java KeyStore (JKS, password `changeit`): leaf + intermediate and its key. Only made when `keytool` (Java) is installed. |
+| `25-truststore.jks` | JKS truststore (password `changeit`): the root CA. Without the password the certificates still show. Needs `keytool`. |
+| `26-k8s-secret-jks.yaml` | Secret with `keystore.jks` + `truststore.jks` (password `changeit`): certificates show at once, the key check and integrity need the password. Needs `keytool`. |
 
 The badge next to Decode shows what was detected and what was inside, e.g.
 `binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.
@@ -53,4 +56,5 @@ sh demo/cerxplorer/gen.sh
 ```
 
 Each run makes fresh keys and dates relative to today (leaf valid 90 days,
-"soon" 10 days), so run it shortly before presenting. Needs `openssl` 3.4+.
+"soon" 10 days), so run it shortly before presenting. Needs `openssl` 3.4+;
+the `.jks` samples also need `keytool` (Java).

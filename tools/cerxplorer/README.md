@@ -15,12 +15,12 @@ The format is detected automatically:
 
 - PEM chain: one or more `CERTIFICATE` blocks, or a `PKCS7` block
 - base64 of a chain, e.g. the `tls.crt` value of a Kubernetes TLS secret
-- binary files: DER certificate, PKCS#7 bundle (`.p7b`), PKCS#12 keystore
-  or truststore (`.p12`, `.pfx`)
+- binary files: DER certificate, PKCS#7 bundle (`.p7b`), keystore or
+  truststore (PKCS#12 `.p12` / `.pfx`, Java `.jks`)
 - Kubernetes Secret: `kubectl get secret -o yaml` or `-o json`, or just its
-  data lines (`tls.crt`, `ca.crt`, `tls.key`, and `.p12` / `.pfx` entries
-  such as `keystore.p12` and `truststore.p12`)
-- a password for `.p12` / `.pfx` files, the same for all of them
+  data lines (`tls.crt`, `ca.crt`, `tls.key`, and keystore entries such as
+  `keystore.p12`, `truststore.p12` or `keystore.jks`)
+- a password for keystores, the same for all of them
 - private keys next to the certificates (PKCS#8, PKCS#1 RSA, SEC 1 EC)
 
 ## Output
@@ -32,8 +32,8 @@ The format is detected automatically:
   a wrong order or a missing intermediate is reported
 - private key check: which certificate each key matches, or that it matches
   none
-- for `.p12` / `.pfx` files (alone or in a Secret): what each holds, or
-  that it needs a password
+- for keystores (alone or in a Secret): what each holds, or that it needs a
+  password
 - details per certificate: names, SANs, serial, key usage, fingerprints and
   more
 
@@ -49,10 +49,10 @@ kubectl get secret my-tls -o yaml | dvool cerxplorer  # piped input
 dvool cerxplorer -v chain.pem                         # + main fields per certificate
 dvool cerxplorer -json chain.pem | jq '.certs[0]'     # everything, as JSON
 dvool cerxplorer -check chain.pem && echo ok          # for scripts and CI
-CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.p12  # .p12 / .pfx, alone or in a Secret
+CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.p12  # .p12 / .pfx / .jks, alone or in a Secret
 ```
 
-The password for `.p12` / `.pfx` files comes from the environment variable
+The password for keystores (`.p12`, `.pfx`, `.jks`) comes from the environment variable
 `CERXPLORER_PASSWORD`, so it stays out of shell history and process lists.
 
 ### More about the options
@@ -62,8 +62,8 @@ The password for `.p12` / `.pfx` files comes from the environment variable
 - `-json` has everything: all fields and the PEM of each certificate, the
   same JSON as the API; use it when `-v` is not enough
 - `-check` fails on: an expired or not yet valid certificate, a wrong chain
-  order, a bad signature, a key that matches no certificate, a `.p12` /
-  `.pfx` file that cannot be opened (e.g. wrong password)
+  order, a bad signature, a key that matches no certificate, a keystore
+  that cannot be opened (e.g. wrong password)
 - `-check` does not fail on: a certificate that expires soon, or a chain that
   stops before the root (leaf + intermediate, the usual server chain)
 
@@ -73,8 +73,8 @@ On a terminal, validity, chain link and key check are coloured:
 
 - green: fine
 - yellow: needs attention (expires within 30 days, chain stops before the
-  root, encrypted key that cannot be checked, `.p12` / `.pfx` file that
-  needs a password)
+  root, encrypted key that cannot be checked, keystore that needs a
+  password)
 - red: wrong
 
 There is no colour when the output is piped or `NO_COLOR` is set.
@@ -90,8 +90,8 @@ There is no colour when the output is piped or `NO_COLOR` is set.
 - paste into the box and press **Decode**, or use **Open file…**, or drop a
   file onto the box
 - a badge next to Decode shows what was detected
-- a `.p12` / `.pfx` file, or a Secret with such entries, shows a password
-  box; type the password and press Enter
+- a keystore (`.p12`, `.pfx`, `.jks`), or a Secret with one, shows a
+  password box; type the password and press Enter
 - the summary table is on top; below it is one card per certificate with all
   fields and its PEM (with a Copy button)
 
@@ -101,7 +101,8 @@ The web UI is served at `/cerxplorer/` (source: `web/cerxplorer/`).
 
 `POST /api/cerxplorer/parse` with `{"input": "..."}`. The format is
 autodetected; an optional `"format": "pem" | "base64"` forces one, and an
-optional `"password"` opens `.p12` / `.pfx` files, alone or in a Secret. The
+optional `"password"` opens keystores (`.p12`, `.pfx`, `.jks`), alone or in
+a Secret. The
 response is `{certs, format, keys, secret, error}`, the same JSON that
 `dvool cerxplorer -json` prints.
 
@@ -112,7 +113,7 @@ response is `{certs, format, keys, secret, error}`, the same JSON that
 Input that contains `-----BEGIN` is read as PEM, anything else as base64.
 
 In the web UI, files (`.pem`, `.crt`, `.cer`, `.der`, `.p7b`, `.p12`,
-`.pfx`) can be opened or dropped. Text files go in unchanged; binary ones (which can't be pasted)
+`.pfx`, `.jks`) can be opened or dropped. Text files go in unchanged; binary ones (which can't be pasted)
 are base64-encoded by the browser and labelled "binary file", and the same
 detection applies. The command line reads any of them directly.
 
@@ -132,7 +133,7 @@ kubectl get secret my-tls -o jsonpath='{.data.tls\.crt}'
 Base64 input may also be, since they arrive from the same places:
 
 - base64 of a PKCS#7 (`.p7b`) bundle
-- base64 of a PKCS#12 (`.p12`, `.pfx`) file, e.g. a Secret's
+- base64 of a keystore (`.p12`, `.pfx`, `.jks`), e.g. a Secret's
   `keystore.p12` value
 - base64 of a DER certificate, or several concatenated
 - a comma- or quote-separated list
@@ -141,9 +142,9 @@ Padded and unpadded, standard and URL-safe base64 alphabets are all accepted,
 and whitespace is ignored, so a wrapped 64-column blob works as well as one
 long line.
 
-**PKCS#12 file** — a `.p12` / `.pfx` keystore or truststore, binary or
-base64. It is opened with the password and read the same way as a Secret's
-`.p12` entries (see below).
+**Keystore file** — a PKCS#12 (`.p12` / `.pfx`) or Java KeyStore (`.jks`)
+keystore or truststore, binary or base64. It is opened with the password and
+read the same way as a Secret's keystore entries (see below).
 
 ### Kubernetes Secrets
 
@@ -153,7 +154,7 @@ decoded; the certificates are listed `tls.crt` first, then `ca.crt`, so the
 chain check runs leaf → CA, and each one shows which entry it came from.
 `tls.key` goes through the private key check. The Secret's name, namespace
 and type are shown when present. Other file-like entries (e.g.
-`keystore.jks`) are listed as ignored.
+`server.der`) are listed as ignored.
 
 `.p12` / `.pfx` entries (PKCS#12, e.g. `keystore.p12` and `truststore.p12`
 of a Java app, or cert-manager's keystores) are opened with the password,
@@ -162,6 +163,12 @@ one. Each is read as a keystore (one private key and its certificate
 chain), a Java truststore (trusted certificates) or, failing both, any mix
 of certificates and keys. Without the password the store is listed as
 needing one, which is not a `-check` problem; a wrong password is.
+
+`.jks` entries (Java KeyStore, JKS) hold private keys with their chains and
+trusted certificates. The certificates are stored unencrypted, so they show
+even without the password; the password checks the file's integrity and
+unlocks the private keys (the key password must be the store password).
+Without it the store is yellow, like a `.p12` that needs a password.
 
 Each source is checked as its own chain: `tls.crt` + `ca.crt`, each
 keystore, and each truststore certificate on its own. When the last
@@ -206,7 +213,9 @@ yet valid.
 
 ## Limits
 
-- Java `.jks` keystores are not read, only PKCS#12 (`.p12`, `.pfx`).
+- JCEKS keystores (`.jceks`) are not read; convert them to PKCS#12 with
+  `keytool -importkeystore`. In a `.jks`, every private key must use the
+  store password.
 
 - One input (a paste, a file, or stdin) may be at most 4 MiB, in the web UI
   and on the command line; larger input is rejected with a clear error.

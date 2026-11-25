@@ -36,8 +36,9 @@ var (
 	// in last-applied-configuration annotations do not match.
 	reSecretEntry = regexp.MustCompile(`"?(tls\.crt|ca\.crt|tls\.key)"?[ \t]*:[ \t]*"?([A-Za-z0-9+/=]{4,})`)
 
-	// PKCS#12 entries, e.g. keystore.p12, truststore.pfx; same rules.
-	reStoreEntry = regexp.MustCompile(`"?([A-Za-z0-9_.-]+\.(?:p12|pfx))"?[ \t]*:[ \t]*"?([A-Za-z0-9+/=]{4,})`)
+	// Keystore entries, e.g. keystore.p12, truststore.pfx, keystore.jks;
+	// same rules.
+	reStoreEntry = regexp.MustCompile(`"?([A-Za-z0-9_.-]+\.(?:p12|pfx|jks))"?[ \t]*:[ \t]*"?([A-Za-z0-9+/=]{4,})`)
 
 	// Other entries that look like files, e.g. keystore.p12, truststore.jks.
 	reFileEntry = regexp.MustCompile(`"?([A-Za-z0-9_.-]+\.(?:p12|pfx|jks|pem|crt|key|der|cer))"?[ \t]*:[ \t]*"?[A-Za-z0-9+/=]{4,}`)

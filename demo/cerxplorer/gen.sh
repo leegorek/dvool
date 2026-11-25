@@ -95,7 +95,7 @@ openssl x509 -in leaf.pem -outform DER -out "$out/12-leaf.der"
 # --- Kubernetes Secrets -------------------------------------------------------------
 # tls.crt = leaf + intermediate, ca.crt = root, tls.key = leaf key, as
 # cert-manager writes them, plus keystore.p12 / truststore.p12 (password
-# "demo") and a keystore.jks entry (listed as ignored). The YAML mimics
+# "demo") and a server.der entry (listed as ignored). The YAML mimics
 # `kubectl get secret -o yaml`, including a label called "name" and
 # managedFields, to show the parser picks the right fields.
 b64() { base64 < "$1" | tr -d '\n'; }
@@ -109,7 +109,7 @@ secret_yaml() { # <name> <key-file> [ca-file]
 apiVersion: v1
 data:
   ca.crt: $(b64 "${3:-root.pem}")
-  keystore.jks: /u3+7QAAAAIAAAAA
+  server.der: MIIBAAAAAAAA
   keystore.p12: $(b64 keystore.p12)
   tls.crt: $(b64 tls.crt)
   tls.key: $(b64 "$2")
@@ -202,6 +202,29 @@ cat child.pem leaf.pem > "$out/20-issuer-not-ca.pem"
 # The same stores as files on their own (password "demo"): open or drop them.
 cp keystore.p12 "$out/22-keystore.p12"
 cp truststore.p12 "$out/23-truststore.p12"
+
+# Java KeyStore (JKS) versions of the same stores, if keytool (Java) is
+# installed: converted from keystore.p12, and the root as a trusted entry.
+# keytool wants at least 6 characters, so these use "changeit" (its default).
+if command -v keytool >/dev/null 2>&1; then
+  keytool -importkeystore -noprompt -srckeystore keystore.p12 -srcstoretype PKCS12 -srcstorepass demo \
+    -destkeystore "$out/24-keystore.jks" -deststoretype JKS -deststorepass changeit -destkeypass changeit 2>/dev/null
+  keytool -importcert -noprompt -alias root -file root.pem \
+    -keystore "$out/25-truststore.jks" -storetype JKS -storepass changeit 2>/dev/null
+  cat > "$out/26-k8s-secret-jks.yaml" <<EOF
+apiVersion: v1
+data:
+  keystore.jks: $(b64 "$out/24-keystore.jks")
+  truststore.jks: $(b64 "$out/25-truststore.jks")
+kind: Secret
+metadata:
+  name: legacy-java-app-stores
+  namespace: dvool-demo
+type: Opaque
+EOF
+else
+  echo "keytool not found: skipping the .jks samples (24-26)"
+fi
 
 # A Java app's Secret: only keystore.p12 + truststore.p12, same password.
 cat > "$out/21-k8s-secret-java-stores.yaml" <<EOF

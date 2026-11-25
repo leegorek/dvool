@@ -157,8 +157,8 @@ func DetectFormat(in string) string {
 			kinds = append(kinds, "DER")
 		case isPKCS7(b):
 			kinds = append(kinds, "PKCS#7 bundle")
-		case isPKCS12(b):
-			kinds = append(kinds, "PKCS#12")
+		case storeKind(b) != "":
+			kinds = append(kinds, storeKind(b))
 		}
 	}
 	if len(kinds) == 0 {

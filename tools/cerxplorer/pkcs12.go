@@ -1,12 +1,14 @@
 package cerxplorer
 
 import (
+	"bytes"
 	"crypto"
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"strings"
 
 	"software.sslmate.com/src/go-pkcs12"
 )
@@ -22,17 +24,25 @@ type StoreInfo struct {
 
 // store is the opened content of a PKCS#12 file.
 type store struct {
-	chain   []*x509.Certificate // a keystore's certificate and its chain
-	trusted []*x509.Certificate // a truststore's trust anchors, each on its own
+	chains  [][]*x509.Certificate // per private key: its certificate and chain
+	trusted []*x509.Certificate   // a truststore's trust anchors, each on its own
 	keys    []crypto.Signer
 }
 
-// openStore decodes a PKCS#12 file as a keystore (one key + chain), a Java
-// truststore (trusted certificates only) or, failing both, any mix of
-// certificate and key bags. The password is tried as given, then empty. It
-// is only used here and never ends up in the result or an error.
+// openStore opens a keystore file: JKS (see openJKS), or PKCS#12 as a
+// keystore (one key + chain), a Java truststore (trusted certificates only)
+// or, failing both, any mix of certificate and key bags. A PKCS#12 password
+// is tried as given, then empty. It is only used here and never ends up in
+// the result or an error.
 func openStore(name string, data []byte, password string) (*store, StoreInfo) {
+	if isJKS(data) {
+		return openJKS(name, data, password)
+	}
 	info := StoreInfo{Name: name}
+	if bytes.HasPrefix(data, jceksMagic) {
+		info.Status, info.Result = "error", "JCEKS keystores are not supported — convert to PKCS#12 with keytool -importkeystore"
+		return nil, info
+	}
 	passwords := []string{password}
 	if password != "" {
 		passwords = append(passwords, "")
@@ -64,7 +74,7 @@ func openStore(name string, data []byte, password string) (*store, StoreInfo) {
 func decodeStore(data []byte, pw string) (*store, error) {
 	key, leaf, cas, err := pkcs12.DecodeChain(data, pw)
 	if err == nil {
-		st := &store{chain: append([]*x509.Certificate{leaf}, cas...)}
+		st := &store{chains: [][]*x509.Certificate{append([]*x509.Certificate{leaf}, cas...)}}
 		if s, ok := key.(crypto.Signer); ok {
 			st.keys = append(st.keys, s)
 		}
@@ -112,9 +122,21 @@ func isPasswordErr(err error) bool {
 
 // summary is the store's result line, e.g. "keystore: 1 private key, 2 certificates".
 func (s *store) summary() string {
+	n := 0
+	for _, ch := range s.chains {
+		n += len(ch)
+	}
 	switch {
-	case len(s.chain) > 0:
-		return fmt.Sprintf("keystore: %s, %s", plural(len(s.keys), "private key"), plural(len(s.chain), "certificate"))
+	case n > 0:
+		var parts []string
+		if len(s.keys) > 0 {
+			parts = append(parts, plural(len(s.keys), "private key"))
+		}
+		parts = append(parts, plural(n, "certificate"))
+		if len(s.trusted) > 0 {
+			parts = append(parts, plural(len(s.trusted), "trusted certificate"))
+		}
+		return "keystore: " + strings.Join(parts, ", ")
 	case len(s.keys) > 0:
 		return fmt.Sprintf("PKCS#12: %s, %s", plural(len(s.keys), "private key"), plural(len(s.trusted), "certificate"))
 	default:
@@ -140,19 +162,36 @@ func isPKCS12(b []byte) bool {
 	return err == nil && len(rest) == 0 && pfx.Version == 3 && pfx.AuthSafe.ContentType.Equal(oidPKCS7Data)
 }
 
-// pkcs12Input returns the PKCS#12 file in input: one base64 blob (a binary
-// file the caller encoded, or a pasted Secret value) that decodes to one.
-func pkcs12Input(input string) ([]byte, bool) {
+// storeInput returns the keystore file in input and its kind ("PKCS#12" or
+// "JKS"): one base64 blob (a binary file the caller encoded, or a pasted
+// Secret value) that decodes to one.
+func storeInput(input string) ([]byte, string, bool) {
 	if looksPEM(input) {
-		return nil, false
+		return nil, "", false
 	}
 	tokens, _ := base64Tokens(input)
 	if len(tokens) != 1 {
-		return nil, false
+		return nil, "", false
 	}
 	b, err := decodeBase64(tokens[0])
-	if err != nil || !isPKCS12(b) {
-		return nil, false
+	if err != nil {
+		return nil, "", false
 	}
-	return b, true
+	if kind := storeKind(b); kind != "" {
+		return b, kind, true
+	}
+	return nil, "", false
+}
+
+// storeKind names the keystore format of b, or "" if it is none.
+func storeKind(b []byte) string {
+	switch {
+	case isPKCS12(b):
+		return "PKCS#12"
+	case isJKS(b):
+		return "JKS"
+	case bytes.HasPrefix(b, jceksMagic):
+		return "JCEKS"
+	}
+	return ""
 }
