@@ -9,6 +9,7 @@ Tool features go in `tools/<name>/TODO.md`. Workflow: see "Feature Workflow" in 
 - [ ] `/new-tool` project skill to scaffold a tool (once there are ~3 tools)
 
 ## Done
+- [x] build: `CGO_ENABLED=0` + `-trimpath` in the Makefile (`make build` was dynamically linked against the system C library); `make cross` builds all four platforms again (three were commented out)
 - [x] server timeouts: read 30 s, write 60 s, idle 2 min (was only `ReadHeaderTimeout`)
 - [x] server guard: Host must be `localhost` or an IP (DNS rebinding), POST must be `application/json` (cross-site simple posts); `guard.go`
 - [x] `go test` coverage for cerxplorer parsing (`parse_test.go` and others, ~90%)

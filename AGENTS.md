@@ -11,7 +11,7 @@
 - third-party Go modules (each one asked for): `software.sslmate.com/src/go-pkcs12` (cerxplorer: PKCS#12 in Secrets)
 - frontend: plain HTML/CSS/JS, no framework, no build step
 - UI embedded in the binary via `embed`; ships as one static binary
-- build: Makefile (`run`, `build`, `cross` for linux/darwin amd64/arm64)
+- build: Makefile (`run`, `build`, `cross` for linux/darwin amd64/arm64); `CGO_ENABLED=0` and `-trimpath` for all builds, so binaries are static
 
 ## Layout
 - each tool has its own backend package and its own sidebar entry in the web UI

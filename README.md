@@ -44,8 +44,9 @@ make cross
 ```
 
 Produces static binaries for Linux and macOS (amd64 and arm64) in `dist/`.
-There is no cgo, so all four cross-compile from any one of those machines, and
-the resulting file needs no runtime installed on the target.
+cgo is switched off (`CGO_ENABLED=0`, also for `make build`), so all four
+cross-compile from any one of those machines, and the resulting file needs
+no runtime or C library installed on the target.
 
 ## Layout
 
