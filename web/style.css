@@ -337,7 +337,7 @@ button svg, .pill svg { flex: none; }
 
 /* ---------- errors ---------- */
 
-.error {
+.error-box {
   margin-top: 18px;
   padding: 12px 14px;
   border: 1px solid var(--error);
