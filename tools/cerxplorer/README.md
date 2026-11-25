@@ -179,7 +179,8 @@ some clients use one and some the other (a Java app the keystore, a sidecar
 `tls.crt`):
 
 - a keystore (it has a private key) against `tls.crt` and `tls.key`: its
-  certificate must be the `tls.crt` leaf, its other certificates must come
+  certificate must be the `tls.crt` leaf (its first non-CA certificate, also
+  when `tls.crt` is out of order), its other certificates must come
   from `tls.crt` or `ca.crt`, and its key must be the `tls.key` key. An
   older or different certificate (e.g. `tls.crt` renewed, keystore not) or
   another key is red; missing `tls.crt` intermediates are yellow.

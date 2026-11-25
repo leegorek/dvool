@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] consistency: compare the keystore leaf with the non-CA certificate in `tls.crt`, not its first one, so a misordered `tls.crt` gives only the chain-order error
 
 ## To test manually (no browser here)
 Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`sh demo/cerxplorer/gen.sh`).
@@ -27,6 +26,7 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 ## Ideas
 
 ## Done
+- [x] consistency: keystore compared with the first non-CA certificate of `tls.crt`, so a misordered `tls.crt` gives only the chain-order error
 - [x] UI: stores section heading "Keystores (n)" (was "PKCS#12", also for `.jks`)
 - [x] UI: red badges (Expired, failed Secret checks) dropped a line and turned monospace: the error box's `.error` rule also hit `badge error`; renamed to `.error-box`; long badge text wraps in detail tables
 - [x] crash fix: a `.jks` key entry without certificates is refused ("private key entry … has no certificate"); empty chains are skipped in `DescribeChains` and `checkKeystore`

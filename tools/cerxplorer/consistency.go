@@ -20,7 +20,7 @@ type Check struct {
 // secretPEM is what a Secret's PEM entries hold, to compare the keystores
 // against.
 type secretPEM struct {
-	tls  []*x509.Certificate // tls.crt: leaf first, then intermediates
+	tls  []*x509.Certificate // tls.crt: leaf first (if in order), then intermediates
 	ca   []*x509.Certificate // ca.crt
 	keys []crypto.PublicKey  // public keys of tls.key
 }
@@ -41,7 +41,7 @@ func checkKeystore(name string, st *store, p secretPEM) *Check {
 		return nil
 	}
 	ch := &Check{}
-	want := p.tls[0]
+	want := tlsLeaf(p.tls)
 
 	// The key entry whose certificate is the tls.crt leaf, else the first
 	// one with a certificate.
@@ -77,8 +77,8 @@ func checkKeystore(name string, st *store, p secretPEM) *Check {
 			errs = append(errs, fmt.Sprintf("holds %s, which is not in tls.crt or ca.crt", certName(c)))
 		}
 	}
-	for _, c := range p.tls[1:] {
-		if !contains(chain, c) {
+	for _, c := range p.tls {
+		if c != want && !contains(chain, c) {
 			warns = append(warns, fmt.Sprintf("lacks %s from tls.crt, so clients may get an incomplete chain", certName(c)))
 		}
 	}
@@ -105,6 +105,18 @@ func checkKeystore(name string, st *store, p secretPEM) *Check {
 	}
 	ch.set(errs, warns, ok)
 	return ch
+}
+
+// tlsLeaf returns the server certificate of tls.crt: the first one that is
+// not a CA, so a misordered tls.crt (reported by the chain check) is still
+// compared by its leaf. Without one, the first certificate.
+func tlsLeaf(certs []*x509.Certificate) *x509.Certificate {
+	for _, c := range certs {
+		if !c.IsCA {
+			return c
+		}
+	}
+	return certs[0]
 }
 
 func checkTruststore(name string, st *store, p secretPEM) *Check {
