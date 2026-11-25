@@ -110,7 +110,7 @@ func main() {
 	}
 
 	srv := &http.Server{
-		Handler:           mux,
+		Handler:           localOnly(mux),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {

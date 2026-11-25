@@ -17,6 +17,7 @@
 - each tool has its own backend package and its own sidebar entry in the web UI
 - main page lists all available tools with a brief description
 - HTTP server runs locally; default address `127.0.0.1:8088` (override with `-addr`)
+- server guard (`guard.go`, all routes): Host must be `localhost` or an IP (blocks DNS rebinding); POST etc. must be `application/json` (no cross-site simple posts); tool UIs send JSON
 - all data is processed locally; no outbound connections unless a tool needs them
 
 ```
@@ -57,6 +58,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 ## Current State (dvool shell)
 - Go server on `127.0.0.1:8088`, UI embedded, one static binary (`make build` / `make cross`)
 - tool registry in `main.go`, served as `GET /api/tools`
+- requests from other websites refused (`localOnly` in `guard.go`: Host check, JSON-only POST)
 - command line: `dvool <slug> [args]` calls the tool's `Run` (optional registry field) and exits, no server; `dvool` alone starts the web UI
 - help: `dvool help` = `dvool -h`; `dvool help <slug>` = `dvool <slug> -h`; a tool's help page is built from its embedded `README.md` by `internal/help` (intro + chosen `## ` sections, rendered as plain text)
 - UI help: `main.go` serves `GET /api/<slug>/help` for every tool with a `Readme` (Markdown: intro + Input, Output, Web UI, and a pointer to `dvool help <slug>` if the tool has `Run`); `web/help.js` adds a Help button on the title row and a panel under the page description, loads the text on first open, remembers open/closed in `localStorage`, and renders the Markdown subset (h2/h3, paragraphs, lists, code blocks, inline code and bold) with text nodes only
