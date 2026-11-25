@@ -247,6 +247,15 @@ function secretSection(s) {
   row("Type", s.type);
   row("Decoded", (s.entries || []).join(", "));
   row("Ignored", (s.ignored || []).join(", "));
+  // Keystores compared with tls.crt / tls.key / ca.crt.
+  (s.checks || []).forEach((ch) => {
+    const tr = el("tr");
+    tr.append(el("th", { class: "mono" }, ch.name));
+    const td = el("td");
+    td.append(badge(ch.status, ch.result));
+    tr.append(td);
+    tbody.append(tr);
+  });
   table.append(tbody);
 
   const wrap = el("div", { class: "table-wrap" });

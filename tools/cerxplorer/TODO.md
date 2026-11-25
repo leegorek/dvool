@@ -19,9 +19,12 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 - [x] chain link colours: `03-incomplete-chain.pem` → yellow "Issuer is not present…" (was red); `02-wrong-order.pem` → red links; `01-valid-chain.pem` → all green; summary table and card (dark mode)
 - [x] chain link colours in light mode: the yellow `link-warn` text is readable
 
+- [x] Secret consistency in the UI: paste `13-k8s-secret.yaml`, password `demo`: Secret section has two green rows (`keystore.p12 ↔ tls.crt + tls.key`, `truststore.p12 ↔ ca.crt`); paste `27-k8s-secret-stale-stores.yaml`, password `demo`: both rows red with the reason; long text wraps, also at phone width
+
 ## Ideas
 
 ## Done
+- [x] Secret consistency check: keystore ↔ `tls.crt` + `tls.key`, truststore ↔ `ca.crt`; mismatch red and a `-check` problem
 - [x] docs: `stores` in the API response; `result.go` comments mention JKS
 - [x] UI chain link colour from `linkStatus`: issuer missing at the end of a chain is yellow, as in the CLI
 - [x] PKCS#12 iteration cap (1 000 000, MAC + PBE / PBKDF2 params in the readable parts) so a crafted file cannot hang the tool

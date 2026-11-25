@@ -226,6 +226,27 @@ else
   echo "keytool not found: skipping the .jks samples (24-26)"
 fi
 
+# tls.crt renewed, keystore.p12 / truststore.p12 not: the keystore still
+# holds last year's www certificate (same key), the truststore another CA.
+sign leaf.key "/C=PL/O=dvool Demo/CN=www.dvool.demo" leaf.ext int.pem int.key www-old.pem \
+  -not_before 20250101000000Z -not_after 20260101000000Z
+openssl pkcs12 -export -in www-old.pem -inkey leaf.key -certfile int.pem -name www -passout pass:demo -out stale-keystore.p12
+openssl pkcs12 -export -nokeys -in other-root.pem -jdktrust anyExtendedKeyUsage -passout pass:demo -out stale-truststore.p12
+cat > "$out/27-k8s-secret-stale-stores.yaml" <<EOF
+apiVersion: v1
+data:
+  ca.crt: $(b64 root.pem)
+  keystore.p12: $(b64 stale-keystore.p12)
+  tls.crt: $(b64 tls.crt)
+  tls.key: $(b64 leaf.key)
+  truststore.p12: $(b64 stale-truststore.p12)
+kind: Secret
+metadata:
+  name: stale-dvool-demo-tls
+  namespace: dvool-demo
+type: kubernetes.io/tls
+EOF
+
 # A Java app's Secret: only keystore.p12 + truststore.p12, same password.
 cat > "$out/21-k8s-secret-java-stores.yaml" <<EOF
 apiVersion: v1

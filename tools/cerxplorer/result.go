@@ -84,8 +84,8 @@ func ParseBytes(data []byte, password string) Result {
 }
 
 // Problems lists what is wrong with the result: expired or not yet valid
-// certificates, broken chain links, private keys that match nothing and
-// keystores that could not be opened. A chain that simply stops before
+// certificates, broken chain links, private keys that match nothing,
+// keystores that could not be opened and Secret entries that disagree. A chain that simply stops before
 // the root (e.g. leaf + intermediate, the usual server chain) is not a
 // problem: the last certificate's issuer may be missing from the input.
 func (r Result) Problems() []string {
@@ -108,6 +108,13 @@ func (r Result) Problems() []string {
 			out = append(out, fmt.Sprintf("%s: %s", st.Name, st.Result))
 		}
 	}
+	if r.Secret != nil {
+		for _, ch := range r.Secret.Checks {
+			if ch.Status == "error" {
+				out = append(out, fmt.Sprintf("%s: %s", ch.Name, ch.Result))
+			}
+		}
+	}
 	return out
 }
 
@@ -128,13 +135,25 @@ func secretResult(s *Secret, password string) Result {
 		c.chains = append(c.chains, certs)
 		c.sources = sources
 	}
+	pemParts := secretPEM{keys: publicKeys(keyPEM)}
+	for i, cert := range certs {
+		if sources[i] == "tls.crt" {
+			pemParts.tls = append(pemParts.tls, cert)
+		} else {
+			pemParts.ca = append(pemParts.ca, cert)
+		}
+	}
 	for _, name := range s.stores {
 		data, err := decodeBase64(s.values[name])
 		if err != nil {
 			c.stores = append(c.stores, StoreInfo{Name: name, Status: "error", Result: err.Error()})
 			continue
 		}
-		c.addStore(name, name, data, password)
+		if st := c.addStore(name, name, data, password); st != nil {
+			if ch := checkStore(name, st, pemParts); ch != nil {
+				s.Info.Checks = append(s.Info.Checks, *ch)
+			}
+		}
 	}
 	if len(c.chains) == 0 && len(s.stores) == 0 {
 		res.Error = "the Secret has no tls.crt, ca.crt or .p12 / .pfx entry with certificates"
@@ -158,13 +177,14 @@ type sourcedKey struct {
 	key    crypto.Signer
 }
 
-// addStore opens a PKCS#12 file named name; its certificates and keys get
-// source (empty for a file on its own).
-func (c *collected) addStore(name, source string, data []byte, password string) {
+// addStore opens a keystore file named name; its certificates and keys get
+// source (empty for a file on its own). It returns the store, nil if it did
+// not open.
+func (c *collected) addStore(name, source string, data []byte, password string) *store {
 	st, info := openStore(name, data, password)
 	c.stores = append(c.stores, info)
 	if st == nil {
-		return
+		return nil
 	}
 	for _, ch := range st.chains {
 		c.chains = append(c.chains, ch)
@@ -179,6 +199,7 @@ func (c *collected) addStore(name, source string, data []byte, password string) 
 	for _, k := range st.keys {
 		c.keys = append(c.keys, sourcedKey{source, k})
 	}
+	return st
 }
 
 // result fills res with the described certificates, the key checks and the

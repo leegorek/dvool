@@ -239,6 +239,15 @@ func printText(w io.Writer, res Result, color bool) {
 		}
 		fmt.Fprintf(w, "Store %s: %s\n", clean(st.Name), result)
 	}
+	if res.Secret != nil {
+		for _, ch := range res.Secret.Checks {
+			result := clean(ch.Result)
+			if c := statusColor(ch.Status); color && c != "" {
+				result = c + result + ansiReset
+			}
+			fmt.Fprintf(w, "Check %s: %s\n", clean(ch.Name), result)
+		}
+	}
 
 	if len(res.Certs) > 0 {
 		fmt.Fprintln(w)

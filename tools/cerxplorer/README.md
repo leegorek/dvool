@@ -34,6 +34,8 @@ The format is detected automatically:
   none
 - for keystores (alone or in a Secret): what each holds, or that it needs a
   password
+- for a Secret: whether its keystore holds the same certificate and key as
+  `tls.crt` / `tls.key`, and its truststore the same CAs as `ca.crt`
 - details per certificate: names, SANs, serial, key usage, fingerprints and
   more
 
@@ -63,7 +65,8 @@ The password for keystores (`.p12`, `.pfx`, `.jks`) comes from the environment v
   same JSON as the API; use it when `-v` is not enough
 - `-check` fails on: an expired or not yet valid certificate, a wrong chain
   order, a bad signature, a key that matches no certificate, a keystore
-  that cannot be opened (e.g. wrong password)
+  that cannot be opened (e.g. wrong password), a Secret whose keystore or
+  truststore disagrees with `tls.crt`, `tls.key` or `ca.crt`
 - `-check` does not fail on: a certificate that expires soon, or a chain that
   stops before the root (leaf + intermediate, the usual server chain)
 
@@ -170,6 +173,21 @@ trusted certificates. The certificates are stored unencrypted, so they show
 even without the password; the password checks the file's integrity and
 unlocks the private keys (the key password must be the store password).
 Without it the store is yellow, like a `.p12` that needs a password.
+
+When a Secret has both PEM entries and keystores, they are compared, since
+some clients use one and some the other (a Java app the keystore, a sidecar
+`tls.crt`):
+
+- a keystore (it has a private key) against `tls.crt` and `tls.key`: its
+  certificate must be the `tls.crt` leaf, its other certificates must come
+  from `tls.crt` or `ca.crt`, and its key must be the `tls.key` key. An
+  older or different certificate (e.g. `tls.crt` renewed, keystore not) or
+  another key is red; missing `tls.crt` intermediates are yellow.
+- a truststore against `ca.crt`: every `ca.crt` certificate must be in it
+  (red if not); extra CAs are yellow.
+
+Certificates are compared byte for byte. A `.jks` key opened without the
+password is not compared.
 
 Each source is checked as its own chain: `tls.crt` + `ca.crt`, each
 keystore, and each truststore certificate on its own. When the last

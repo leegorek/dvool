@@ -19,7 +19,8 @@ type SecretInfo struct {
 	Namespace string   `json:"namespace,omitempty"`
 	Type      string   `json:"type,omitempty"`
 	Entries   []string `json:"entries"`           // decoded data keys, e.g. tls.crt, keystore.p12
-	Ignored   []string `json:"ignored,omitempty"` // other file-like keys, e.g. keystore.jks
+	Ignored   []string `json:"ignored,omitempty"` // other file-like keys, e.g. server.der
+	Checks    []Check  `json:"checks,omitempty"`  // keystores compared with tls.crt / tls.key / ca.crt
 }
 
 // Secret is a parsed Kubernetes Secret: its info plus the raw base64 values
