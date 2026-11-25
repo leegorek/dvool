@@ -4,7 +4,7 @@ Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
 
-## To test manually (no browser here)
+## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
 Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`sh demo/cerxplorer/gen.sh`).
 - [x] open `22-keystore.p12`: password box appears and gets focus, PKCS#12 section shows yellow "Password needed", no certificates yet
 - [x] type `demo` + Enter: section turns green "keystore: 1 private key, 2 certificates", chain table + key check (Source column) appear
@@ -22,10 +22,13 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 - [x] Secret consistency in the UI: paste `13-k8s-secret.yaml`, password `demo`: Secret section has two green rows (`keystore.p12 ↔ tls.crt + tls.key`, `truststore.p12 ↔ ca.crt`); paste `27-k8s-secret-stale-stores.yaml`, password `demo`: both rows red with the reason; long text wraps, also at phone width
 - [x] red badges: `27-k8s-secret-stale-stores.yaml` with `demo`: "Expired" in the chain table sits on the row's line like "Valid"; both Secret check rows have the badge next to the name, in the normal (not mono) font; the long reason wraps inside the badge; a bad input (e.g. `garbage`) still shows the red error box under the input
 - [x] stores heading: `24-keystore.jks` → section "Keystores (1)"; `13-k8s-secret.yaml` → "Keystores (2)"
+- [x] phone width: `27-k8s-secret-stale-stores.yaml` with `demo` at phone width: the "Detected" pill wraps, no sideways scroll; password label mentions .jks
 
 ## Ideas
 
 ## Done
+- [x] UI phone width: the "Detected" pill (a Secret lists all its entries) did not wrap and widened the page to 521px at 390px; it wraps now
+- [x] UI password label: "Password for keystores (.p12 / .pfx / .jks)" (said only .p12 / .pfx)
 - [x] consistency: keystore compared with the first non-CA certificate of `tls.crt`, so a misordered `tls.crt` gives only the chain-order error
 - [x] UI: stores section heading "Keystores (n)" (was "PKCS#12", also for `.jks`)
 - [x] UI: red badges (Expired, failed Secret checks) dropped a line and turned monospace: the error box's `.error` rule also hit `badge error`; renamed to `.error-box`; long badge text wraps in detail tables
