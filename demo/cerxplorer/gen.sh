@@ -180,4 +180,12 @@ cat > "$out/15-k8s-secret-snippet.txt" <<EOF
   tls.key: $(b64 leaf.key)
 EOF
 
+# A self-signed leaf (CA:false), as made for local development: classified
+# as a self-signed end-entity, no missing issuer reported.
+openssl req -x509 -new -key leaf.key -days 90 -sha256 \
+  -subj "/C=PL/O=dvool Demo/CN=dev.dvool.demo" \
+  -addext "basicConstraints=critical,CA:false" \
+  -addext "subjectAltName=DNS:dev.dvool.demo,DNS:localhost" \
+  -out "$out/19-self-signed-leaf.pem"
+
 echo "demo files written to $out"

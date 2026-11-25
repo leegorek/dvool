@@ -80,8 +80,11 @@ input — so a chain pasted in the wrong order, or missing an intermediate, says
 so explicitly rather than looking fine.
 
 Certificates are classified by what they are (self-signed root, intermediate
-CA, end-entity) rather than by their position, so a misordered chain still
-describes each certificate honestly.
+CA, end-entity, self-signed end-entity) rather than by their position, so a
+misordered chain still describes each certificate honestly. A self-signed
+certificate is one whose signature verifies with its own key, whether or not
+it is a CA, so a self-signed development certificate is not reported as an
+incomplete chain.
 
 ## Limits
 

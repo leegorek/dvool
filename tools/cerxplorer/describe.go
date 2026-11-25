@@ -138,7 +138,10 @@ func fields(c *x509.Certificate, now time.Time) []Field {
 // chain pasted in the wrong order still reports each certificate honestly.
 func position(c *x509.Certificate) string {
 	if isSelfSigned(c) {
-		return "Root CA (self-signed)"
+		if c.IsCA {
+			return "Root CA (self-signed)"
+		}
+		return "End-entity (self-signed)"
 	}
 	if c.IsCA {
 		return "Intermediate CA"
@@ -153,7 +156,7 @@ func chainLink(certs []*x509.Certificate, i int) (string, bool) {
 	if i+1 < len(certs) {
 		next := certs[i+1]
 		if isSelfSigned(c) {
-			return fmt.Sprintf("Self-signed root, but #%d follows it — chain is out of order", i+2), false
+			return fmt.Sprintf("Self-signed, but #%d follows it — chain is out of order", i+2), false
 		}
 		if err := c.CheckSignatureFrom(next); err == nil {
 			return fmt.Sprintf("Signed by #%d", i+2), true
@@ -164,13 +167,20 @@ func chainLink(certs []*x509.Certificate, i int) (string, bool) {
 		return fmt.Sprintf("Signature does not verify against #%d", i+2), false
 	}
 	if isSelfSigned(c) {
-		return "Self-signed — chain ends at a root", true
+		if c.IsCA {
+			return "Self-signed — chain ends at a root", true
+		}
+		return "Self-signed — no issuer needed", true
 	}
 	return "Issuer is not present in this input — chain is incomplete", false
 }
 
+// isSelfSigned reports whether c is signed by its own key. It checks the
+// signature directly rather than with CheckSignatureFrom, which also demands
+// that the signer is a CA and would miss self-signed leaf certificates.
 func isSelfSigned(c *x509.Certificate) bool {
-	return bytes.Equal(c.RawSubject, c.RawIssuer) && c.CheckSignatureFrom(c) == nil
+	return bytes.Equal(c.RawSubject, c.RawIssuer) &&
+		c.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil
 }
 
 func validity(c *x509.Certificate, now time.Time) (string, string) {
