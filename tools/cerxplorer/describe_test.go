@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"math/big"
+	"strings"
 	"testing"
 	"time"
 )
@@ -129,6 +130,62 @@ func TestChainLinkIssuerNotCA(t *testing.T) {
 			info := Describe([]*x509.Certificate{leaf, issuer})[0]
 			if info.LinkOK || info.Link != tt.want {
 				t.Errorf("link = %q (ok %v), want %q", info.Link, info.LinkOK, tt.want)
+			}
+		})
+	}
+}
+
+func TestChainLink(t *testing.T) {
+	a, b := validChain(t), validChain(t) // same names, different keys
+	parse := func(der []byte) *x509.Certificate {
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	leafA, rootA, leafB, rootB := parse(a.leafDER), parse(a.rootDER), parse(b.leafDER), parse(b.rootDER)
+
+	tests := []struct {
+		name   string
+		certs  []*x509.Certificate
+		want   string
+		wantOK bool
+	}{
+		{"signed by next", []*x509.Certificate{leafA, rootA}, "Signed by #2", true},
+		{"root ends the chain", []*x509.Certificate{rootA}, "Self-signed — chain ends at a root", true},
+		{"issuer missing", []*x509.Certificate{leafA}, "Issuer is not present in this input — chain is incomplete", false},
+		{"next is someone else", []*x509.Certificate{leafA, leafB}, "Issuer does not match subject of #2 — chain is out of order or incomplete", false},
+		{"same name, other key (rotated CA)", []*x509.Certificate{leafA, rootB}, "Signature does not verify against #2", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := chainLink(tt.certs, 0)
+			if got != tt.want || ok != tt.wantOK {
+				t.Errorf("chainLink = %q, %v; want %q, %v", got, ok, tt.want, tt.wantOK)
+			}
+		})
+	}
+}
+
+func TestValidity(t *testing.T) {
+	c := selfSigned(t, &x509.Certificate{Subject: pkix.Name{CommonName: "v.test"}}) // valid for 90 days
+	tests := []struct {
+		name       string
+		now        time.Time
+		wantPrefix string
+		wantStatus string
+	}{
+		{"valid", c.NotBefore.Add(time.Hour), "Valid — expires in", "ok"},
+		{"expiring soon", c.NotAfter.Add(-10 * 24 * time.Hour), "Valid — expires in 10 days", "warn"},
+		{"expired", c.NotAfter.Add(3 * time.Hour), "EXPIRED 3 hours ago", "error"},
+		{"not yet valid", c.NotBefore.Add(-2 * time.Hour), "Not yet valid — becomes valid in 2 hours", "error"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			text, status := validity(c, tt.now)
+			if !strings.HasPrefix(text, tt.wantPrefix) || status != tt.wantStatus {
+				t.Errorf("validity = %q, %q; want prefix %q, %q", text, status, tt.wantPrefix, tt.wantStatus)
 			}
 		})
 	}

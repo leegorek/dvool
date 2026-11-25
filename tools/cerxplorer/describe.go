@@ -361,8 +361,8 @@ func plural(n int, unit string) string {
 	return fmt.Sprintf("%d %ss", n, unit)
 }
 
-// nameString keeps long distinguished names readable by spacing out the
-// comma-separated RDNs that pkix.Name.String packs together.
+// nameString is a distinguished name for display: as pkix.Name.String
+// writes it, or "(empty)" when the name has no attributes.
 func nameString(s string) string {
 	if s == "" {
 		return "(empty)"

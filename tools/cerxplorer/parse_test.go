@@ -1,0 +1,159 @@
+package cerxplorer
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/pem"
+	"strings"
+	"testing"
+)
+
+func TestParsePEMChain(t *testing.T) {
+	c := validChain(t)
+	csr := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: []byte{1}}))
+	broken := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: []byte("junk")}))
+	p7 := string(pem.EncodeToMemory(&pem.Block{Type: "PKCS7", Bytes: p7b(t, c.leafDER, c.rootDER)}))
+
+	tests := []struct {
+		name    string
+		in      string
+		wantCNs []string
+		wantErr string
+	}{
+		{"order kept", c.rootPEM + c.leafPEM, []string{"Test Root CA", "leaf.test"}, ""},
+		{"other blocks skipped", csr + c.leafPEM + c.leafKeyPEM, []string{"leaf.test"}, ""},
+		{"PKCS#7 block expanded", p7, []string{"leaf.test", "Test Root CA"}, ""},
+		{"only other blocks", csr + c.leafKeyPEM, nil, "no certificates found (input contained CERTIFICATE REQUEST, PRIVATE KEY)"},
+		{"no complete block", "-----BEGIN CERTIFICATE-----\nAAAA", nil, "no valid PEM blocks found"},
+		{"broken certificate", c.leafPEM + broken, nil, "PEM block #2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			certs, err := ParsePEMChain(tt.in)
+			checkErr(t, err, tt.wantErr)
+			if got := commonNames(certs); strings.Join(got, ",") != strings.Join(tt.wantCNs, ",") {
+				t.Errorf("CNs = %v, want %v", got, tt.wantCNs)
+			}
+		})
+	}
+}
+
+func TestParseBase64Chain(t *testing.T) {
+	c := validChain(t)
+	std := base64.StdEncoding.EncodeToString
+	chainPEM := c.leafPEM + c.rootPEM
+
+	tests := []struct {
+		name    string
+		in      string
+		wantCNs []string
+		wantErr string
+	}{
+		{"base64-wrapped PEM (k8s tls.crt)", std([]byte(chainPEM)), []string{"leaf.test", "Test Root CA"}, ""},
+		{"DER", std(c.leafDER), []string{"leaf.test"}, ""},
+		{"DER, unpadded", base64.RawStdEncoding.EncodeToString(c.leafDER), []string{"leaf.test"}, ""},
+		{"DER, URL-safe", base64.URLEncoding.EncodeToString(c.leafDER), []string{"leaf.test"}, ""},
+		{"DER, URL-safe unpadded", base64.RawURLEncoding.EncodeToString(c.leafDER), []string{"leaf.test"}, ""},
+		{"wrapped at 64 columns", wrap(std(c.leafDER), 64), []string{"leaf.test"}, ""},
+		{"PKCS#7", std(p7b(t, c.leafDER, c.rootDER)), []string{"leaf.test", "Test Root CA"}, ""},
+		{"quoted, comma-separated list", `"` + std(c.leafDER) + `", "` + std(c.rootDER) + `"`, []string{"leaf.test", "Test Root CA"}, ""},
+		{"plain PEM passes through", chainPEM, []string{"leaf.test", "Test Root CA"}, ""},
+		{"empty", "  \n", nil, "input is empty"},
+		{"not base64", "not*base64", nil, "entry #1: not valid base64"},
+		{"second entry bad", std(c.leafDER) + ",%%%", nil, "entry #2: not valid base64"},
+		{"base64 of junk", std([]byte("hello world")), nil, "entry #1: decoded data is not PEM, DER certificates, or a PKCS#7 bundle"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			certs, err := ParseBase64Chain(tt.in)
+			checkErr(t, err, tt.wantErr)
+			if got := commonNames(certs); strings.Join(got, ",") != strings.Join(tt.wantCNs, ",") {
+				t.Errorf("CNs = %v, want %v", got, tt.wantCNs)
+			}
+		})
+	}
+}
+
+func TestDetectFormat(t *testing.T) {
+	c := validChain(t)
+	std := base64.StdEncoding.EncodeToString
+	csr := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: []byte{1}}))
+	p7 := p7b(t, c.leafDER)
+
+	tests := []struct {
+		name, in, want string
+	}{
+		{"PEM", c.leafPEM + c.rootPEM + c.leafKeyPEM + csr, "PEM · 2× CERTIFICATE, 1× PRIVATE KEY, CERTIFICATE REQUEST (ignored)"},
+		{"PEM PKCS#7", string(pem.EncodeToMemory(&pem.Block{Type: "PKCS7", Bytes: p7})), "PEM · PKCS#7 bundle"},
+		{"incomplete PEM", "-----BEGIN CERTIFICATE-----", "PEM · no complete blocks"},
+		{"base64 PEM", std([]byte(c.leafPEM)), "base64 → PEM · 1× CERTIFICATE"},
+		{"base64 DER", std(c.leafDER), "base64 → DER"},
+		{"base64 PKCS#7", std(p7), "base64 → PKCS#7 bundle"},
+		{"base64 list", std(c.leafDER) + "," + std(c.rootDER), "base64 list (2 entries) → DER"},
+		{"unrecognised", "zzzz", "base64"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := DetectFormat(tt.in); got != tt.want {
+				t.Errorf("DetectFormat = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParseFormats(t *testing.T) {
+	c := validChain(t)
+	b64 := base64.StdEncoding.EncodeToString([]byte(c.leafPEM))
+
+	if res := Parse(b64, "pem", false); res.Error == "" {
+		t.Error(`format "pem" should not accept base64 input`)
+	}
+	if res := Parse(b64, "base64", false); res.Error != "" || len(res.Certs) != 1 {
+		t.Errorf(`format "base64": %+v`, res)
+	}
+	res := Parse(base64.StdEncoding.EncodeToString(c.leafDER), "", true)
+	if res.Format != "binary file → DER" {
+		t.Errorf("binary label = %q", res.Format)
+	}
+}
+
+func TestIsText(t *testing.T) {
+	c := validChain(t)
+	for _, tt := range []struct {
+		name string
+		in   []byte
+		want bool
+	}{
+		{"PEM", []byte(c.leafPEM), true},
+		{"base64 with newlines", []byte("QUJD\r\nREVG\n"), true},
+		{"DER", c.leafDER, false},
+		{"invalid UTF-8", []byte{0xff, 0xfe}, false},
+	} {
+		if got := isText(tt.in); got != tt.want {
+			t.Errorf("%s: isText = %v, want %v", tt.name, got, tt.want)
+		}
+	}
+}
+
+// checkErr fails t unless err contains want, or is nil when want is empty.
+func checkErr(t *testing.T, err error, want string) {
+	t.Helper()
+	switch {
+	case want == "" && err != nil:
+		t.Fatalf("unexpected error: %v", err)
+	case want != "" && err == nil:
+		t.Fatalf("want error containing %q, got none", want)
+	case want != "" && !strings.Contains(err.Error(), want):
+		t.Fatalf("error = %q, want it to contain %q", err, want)
+	}
+}
+
+func wrap(s string, n int) string {
+	var b bytes.Buffer
+	for len(s) > n {
+		b.WriteString(s[:n] + "\n")
+		s = s[n:]
+	}
+	b.WriteString(s)
+	return b.String()
+}

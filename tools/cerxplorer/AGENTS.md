@@ -25,6 +25,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - `detailFields` picks fields by their label in `describe.go`: renaming a label there means updating it here (the `-v` test catches it)
 - behaviour change → update the brief README sections (they are the `-h` text); new flag → add it to `usageLine`, the README "Command line" section and `TestReadmeMentionsFlags`
 - new parse behaviour goes into `Parse`, never into the handler or the CLI, so both stay the same
+- tests sit next to the code (`<file>_test.go`) and build their own certificates; helpers: `newTestChain` / `validChain` (`cli_test.go`), `selfSigned` / `signedBy` (`describe_test.go`), `p7b` / `p7bWith` (`pkcs7_test.go`), `checkErr` (`parse_test.go`); never depend on `demo/cerxplorer/local/` (git-ignored)
 - untrusted input: CLI text output passes certificate data through `clean` (no control characters reach the terminal)
 - untrusted input: the UI renders certificate data with `textContent` only, never `innerHTML`
 - new input type or result → add a sample to `demo/cerxplorer/gen.sh` (output: `demo/cerxplorer/local/`), regenerate, and update `demo/cerxplorer/README.md`

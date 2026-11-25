@@ -3,14 +3,14 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] direct tests for parsing: `parse.go` (base64 lists, URL-safe, base64-wrapped PEM, `DetectFormat`), `pkcs7.go` (valid / broken / empty bag), `secret.go` (YAML / JSON / snippet, managedFields, name/namespace with labels, ignored entries), `keys.go` (encrypted, PKCS#1, EC), `describe.go` (`chainLink` cases)
-- [ ] fix stale doc comment on `nameString` (`describe.go`)
-- [ ] remove empty `demo/cerxplorer/.claude/`
 
 ## Ideas
 - [ ] `.p12` / `.pfx` entries in secrets (currently listed as ignored)
 
 ## Done
+- [x] removed empty `demo/cerxplorer/.claude/`
+- [x] stale doc comment on `nameString` fixed
+- [x] direct tests for parsing: `parse_test.go`, `pkcs7_test.go`, `secret_test.go`, `keys_test.go`, `describe_test.go` (`chainLink`, validity)
 - [x] size limit: 4 MiB per input in UI, API and CLI; clear "larger than 4 MiB" error instead of "unexpected EOF"
 - [x] chain link names the reason when the next cert signed it but is not a CA / lacks cert signing key usage
 - [x] self-signed detection: a self-signed leaf (`CA:false`) is "End-entity (self-signed)", no missing issuer
