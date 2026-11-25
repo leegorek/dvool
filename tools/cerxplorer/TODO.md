@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] dev/uishot.py: report JavaScript errors from the browser console, not only sideways scroll
 
 ## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
 Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`sh demo/cerxplorer/gen.sh`).
@@ -29,6 +28,7 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 ## Ideas
 
 ## Done
+- [x] dev/uishot.py reports JavaScript errors (uncaught exceptions, console.error, failed loads) and exits 1; all 27 demos clean
 - [x] UI: input hint names keystores (.p12 / .jks), not only "a .p12 file"
 - [x] UI: space below the Keystores section
 - [x] UI: Chain table fits a 1280px screen: "Not after" is the date only (full time on hover and in the card), text columns wrap above phone width; phones keep one line per row and scroll the table

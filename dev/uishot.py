@@ -7,7 +7,9 @@ usage: dev/uishot.py OUT.png [--input FILE] [--password PW] [--width W]
 Needs `chromium-browser` and a running dvool (default: `dvool -addr
 127.0.0.1:8099`). Pastes FILE into the input (binary files as base64),
 clicks Decode, types PW + Enter, then saves a PNG and reports whether the
-page scrolls sideways. Widths under 600 emulate a phone.
+page scrolls sideways and any JavaScript errors (uncaught exceptions,
+console.error, failed loads). Exit status 1 when there were errors.
+Widths under 600 emulate a phone.
 Stdlib only: a minimal WebSocket client for the DevTools protocol.
 """
 import argparse, base64, json, os, socket, struct, subprocess, sys, tempfile, time, urllib.request
@@ -28,6 +30,7 @@ prof = tempfile.mkdtemp(prefix="cdp-", dir=os.path.dirname(os.path.abspath(__fil
 chrome = subprocess.Popen(["chromium-browser", "--headless", "--disable-gpu", "--no-sandbox",
                            f"--remote-debugging-port={port}", f"--user-data-dir={prof}", "about:blank"],
                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+status = 2  # stays 2 if the run itself fails
 try:
     for _ in range(100):
         try:
@@ -73,6 +76,21 @@ try:
                 return data
 
     msg_id = 0
+    errors = []  # from events that arrive while waiting for replies
+
+    def event(m):
+        p = m.get("params", {})
+        if m["method"] == "Runtime.exceptionThrown":
+            d = p["exceptionDetails"]
+            text = d.get("exception", {}).get("description") or d.get("text", "")
+            errors.append(f"exception: {text.splitlines()[0] if text else '?'} ({d.get('url', '')}:{d.get('lineNumber', 0) + 1})")
+        elif m["method"] == "Runtime.consoleAPICalled" and p.get("type") in ("error", "assert"):
+            args = " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))
+            errors.append(f"console.{p['type']}: {args}")
+        elif m["method"] == "Log.entryAdded" and p["entry"].get("level") == "error":
+            e = p["entry"]
+            errors.append(f"{e.get('source', 'log')}: {e.get('text', '')} {e.get('url', '')}".rstrip())
+
     def cdp(method, **params):
         global msg_id
         msg_id += 1
@@ -85,7 +103,9 @@ try:
         s.sendall(hdr + mask + bytes(c ^ mask[i % 4] for i, c in enumerate(payload)))
         while True:
             m = json.loads(recv_msg())
-            if m.get("id") == msg_id:
+            if "method" in m:
+                event(m)
+            elif m.get("id") == msg_id:
                 if "error" in m:
                     raise RuntimeError(f"{method}: {m['error']}")
                 return m.get("result", {})
@@ -100,6 +120,8 @@ try:
     cdp("Emulation.setDeviceMetricsOverride", width=a.width, height=a.height, deviceScaleFactor=1, mobile=mobile)
     cdp("Emulation.setEmulatedMedia", features=[{"name": "prefers-color-scheme", "value": "dark" if a.dark else "light"}])
     cdp("Page.enable")
+    cdp("Runtime.enable")
+    cdp("Log.enable")
     cdp("Page.navigate", url=a.url)
     for _ in range(100):
         if js("document.readyState") == "complete":
@@ -119,7 +141,6 @@ try:
                 p.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}})); }})()""")
             time.sleep(0.8)
 
-    errs = js("JSON.stringify(window.__errors || [])")
     params = {"format": "png"}
     if a.full:
         m = cdp("Page.getLayoutMetrics")["cssContentSize"]
@@ -130,7 +151,12 @@ try:
     width = js("[document.documentElement.scrollWidth, window.innerWidth]")
     print(f"wrote {a.out}; page width {width[0]} / viewport {width[1]}"
           + (" (HORIZONTAL SCROLL)" if width[0] > width[1] else ""))
+    cdp("Runtime.evaluate", expression="0")  # events sent before this reply are read by now
+    for e in errors:
+        print("JS ERROR " + e)
+    status = 1 if errors else 0
 finally:
     chrome.terminate()
     chrome.wait()
     subprocess.run(["rm", "-rf", prof])
+sys.exit(status)

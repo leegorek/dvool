@@ -84,7 +84,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - `go vet ./...` and `go build ./...` pass
 - `go test ./...` passes (parsing code should have tests)
 - docs, "Current State" and demo data updated if behaviour changed
-- UI changes: check the layout with `dev/uishot.py` (desktop and `--width 390`, light and `--dark`; no sideways scroll); screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
+- UI changes: check the layout with `dev/uishot.py` (desktop and `--width 390`, light and `--dark`; no sideways scroll, no JS errors: exit status 1); screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
 - go commands in the sandbox: prefix with `GOCACHE=${TMPDIR:-/tmp}/gocache` (`TMPDIR` may be unset)
 
 ## Git
