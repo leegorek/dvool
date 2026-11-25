@@ -111,8 +111,11 @@ async function parse(input) {
     });
     const data = await res.json();
     showDetected(data.format ? "Detected: " + data.format : "");
-    // The password box shows once the input has PKCS#12 files (.p12 / .pfx).
-    passwordRow.hidden = !(data.stores?.length || password.value);
+    // The password box shows only while the input has keystores (.p12, .pfx,
+    // .jks); when it hides, the password is cleared so it is not sent along
+    // with later input.
+    passwordRow.hidden = !data.stores?.length;
+    if (passwordRow.hidden) password.value = "";
     if (data.error) {
       showError(data.error);
       render([]);

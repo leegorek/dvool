@@ -3,6 +3,22 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
+- [ ] cap PKCS#12 PBKDF2 iterations: go-pkcs12 takes the count from the file, so a crafted `.p12` (≈2³¹ iterations) hangs the server or a CI `-check`; read the counts first (MAC + PBES2/PBE params) and reject above ~10 million
+- [ ] UI chain link colour from `linkStatus`: "issuer missing" at the end of a chain is red in the UI (`linkOk`), yellow in the CLI and README; add a `link-warn` style
+- [ ] docs: README "API" and `AGENTS.md` API line miss `stores` in the response; `result.go` comments (`Result.Stores`, `Request.Password`, `Parse`, `ParseBytes`) say PKCS#12 only, not JKS
+
+## To test manually (no browser here)
+Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`sh demo/cerxplorer/gen.sh`).
+- [x] open `22-keystore.p12`: password box appears and gets focus, PKCS#12 section shows yellow "Password needed", no certificates yet
+- [x] type `demo` + Enter: section turns green "keystore: 1 private key, 2 certificates", chain table + key check (Source column) appear
+- [x] wrong password + Enter: red "Wrong password", no certificates
+- [x] open `24-keystore.jks` without password: certificates show at once, store yellow; `changeit` + Enter: key check appears
+- [x] paste `21-k8s-secret-java-stores.yaml`: Secret section + PKCS#12 section (2 stores); with `demo`: certs #1–#3, #2 "Signed by #3", Source column shows `keystore.p12` / `truststore.p12`
+- [x] paste `13-k8s-secret.yaml` with `demo`: 6 certs, 2 keys (Sources `tls.key`, `keystore.p12`), `server.der` under Ignored
+- [x] page load and `01-valid-chain.pem`: no password box; a keystore shows it; Clear hides it; after a keystore with a password typed, paste `01-valid-chain.pem` + Decode: box hides; keystore again: box is back and empty (fixed: `.password-row` display beat `[hidden]`, now `[hidden]` wins in `web/style.css`)
+- [x] file over 4 MiB: "too large" message, nothing sent
+- [x] small screen (about phone width, or F12 → phone icon): certificate cards, Secret and PKCS#12 sections show each label above its value, text wraps by words (fixed: was one letter per line); password row wraps; no sideways scrolling except inside the summary table
+- [x] dark mode: switch the OS (or browser) to the dark theme and reload: the password field has a dark background and its text and dots are readable
 
 ## Ideas
 

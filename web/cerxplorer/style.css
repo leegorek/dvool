@@ -91,6 +91,14 @@ table {
 
 .detail td { word-break: break-word; }
 
+/* Phones: the fixed label column would squeeze the value to a few letters
+   per line, so each label goes above its value instead. */
+@media (max-width: 600px) {
+  .detail th, .detail td { display: block; width: auto; min-width: 0; }
+  .detail th { padding-bottom: 0; border-bottom: none; }
+  .detail td { padding-top: 2px; }
+}
+
 .detail td .line { display: block; }
 .detail td.mono .line {
   font-family: var(--mono);

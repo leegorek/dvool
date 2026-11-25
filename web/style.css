@@ -48,6 +48,10 @@ body {
   font: 14px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* The hidden attribute always wins: a class that sets display (flex, grid,
+   ...) would otherwise keep a "hidden" element on screen. */
+[hidden] { display: none !important; }
+
 /* ---------- app shell: sidebar + content ---------- */
 
 /* A wrapping row: on narrow screens the sidebar stacks above the content. */
@@ -61,6 +65,11 @@ body {
   flex: 999 1 560px;
   min-width: 0;
   padding: 28px 32px 64px;
+}
+
+/* Phones: less side padding, so content keeps its width. */
+@media (max-width: 600px) {
+  .app > main { padding: 20px 16px 48px; }
 }
 
 .sidebar {
