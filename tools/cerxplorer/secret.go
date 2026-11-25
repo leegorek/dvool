@@ -15,12 +15,11 @@ var secretKeys = []string{"tls.crt", "ca.crt", "tls.key"}
 
 // SecretInfo describes a Kubernetes Secret found in the input.
 type SecretInfo struct {
-	Name      string      `json:"name,omitempty"`
-	Namespace string      `json:"namespace,omitempty"`
-	Type      string      `json:"type,omitempty"`
-	Entries   []string    `json:"entries"`           // decoded data keys, e.g. tls.crt, keystore.p12
-	Ignored   []string    `json:"ignored,omitempty"` // other file-like keys, e.g. keystore.jks
-	Stores    []StoreInfo `json:"stores,omitempty"`  // PKCS#12 entries and whether they opened
+	Name      string   `json:"name,omitempty"`
+	Namespace string   `json:"namespace,omitempty"`
+	Type      string   `json:"type,omitempty"`
+	Entries   []string `json:"entries"`           // decoded data keys, e.g. tls.crt, keystore.p12
+	Ignored   []string `json:"ignored,omitempty"` // other file-like keys, e.g. keystore.jks
 }
 
 // Secret is a parsed Kubernetes Secret: its info plus the raw base64 values

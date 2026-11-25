@@ -119,7 +119,7 @@ func TestSecretStores(t *testing.T) {
 
 	// Without the password: nothing to show yet, but no error and no problem.
 	res = Parse(Request{Input: in})
-	if res.Error != "" || len(res.Certs) != 0 || len(res.Secret.Stores) != 2 || res.Secret.Stores[0].Status != "warn" {
+	if res.Error != "" || len(res.Certs) != 0 || len(res.Stores) != 2 || res.Stores[0].Status != "warn" {
 		t.Errorf("no password: %+v", res)
 	}
 	if p := res.Problems(); len(p) != 0 {
@@ -148,6 +148,58 @@ func TestSecretStoresAfterPEM(t *testing.T) {
 	for _, ci := range res.Certs {
 		if ci.LinkStatus != "ok" {
 			t.Errorf("cert #%d (%s): %s", ci.Index, ci.Source, ci.Link)
+		}
+	}
+}
+
+func TestStandalonePKCS12(t *testing.T) {
+	c := validChain(t)
+	ks, ts := stores(t, c, pkcs12.Modern, "demo")
+
+	res := ParseBytes(ks, "demo")
+	if res.Error != "" || res.Format != "binary file → PKCS#12" || len(res.Certs) != 2 {
+		t.Fatalf("keystore: %+v", res)
+	}
+	if res.Certs[0].Source != "" || res.Certs[0].Link != "Signed by #2" {
+		t.Errorf("keystore cert #1: source %q, link %q", res.Certs[0].Source, res.Certs[0].Link)
+	}
+	if len(res.Keys) != 1 || res.Keys[0].Status != "ok" || res.Keys[0].Source != "" {
+		t.Errorf("keystore keys: %+v", res.Keys)
+	}
+	if len(res.Stores) != 1 || res.Stores[0].Name != "PKCS#12" || res.Stores[0].Status != "ok" {
+		t.Errorf("keystore stores: %+v", res.Stores)
+	}
+
+	// Pasted as base64, e.g. kubectl get secret -o jsonpath='{.data.truststore\.p12}'.
+	res = Parse(Request{Input: base64.StdEncoding.EncodeToString(ts), Password: "demo"})
+	if res.Error != "" || res.Format != "base64 → PKCS#12" || len(res.Certs) != 1 {
+		t.Errorf("pasted truststore: %+v", res)
+	}
+
+	res = ParseBytes(ks, "")
+	if res.Error != "" || len(res.Certs) != 0 || len(res.Stores) != 1 || res.Stores[0].Status != "warn" {
+		t.Errorf("no password: %+v", res)
+	}
+	if p := ParseBytes(ks, "wrong").Problems(); len(p) != 1 {
+		t.Errorf("wrong password: problems = %v", p)
+	}
+}
+
+func TestIsPKCS12(t *testing.T) {
+	c := validChain(t)
+	ks, _ := stores(t, c, pkcs12.Modern, "demo")
+	for name, tt := range map[string]struct {
+		in   []byte
+		want bool
+	}{
+		"PKCS#12":     {ks, true},
+		"DER cert":    {c.leafDER, false},
+		"PKCS#7":      {p7b(t, c.leafDER), false},
+		"junk":        {[]byte("junk"), false},
+		"with suffix": {append(append([]byte{}, ks...), 0), false},
+	} {
+		if got := isPKCS12(tt.in); got != tt.want {
+			t.Errorf("%s: isPKCS12 = %v, want %v", name, got, tt.want)
 		}
 	}
 }

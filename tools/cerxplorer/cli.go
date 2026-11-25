@@ -231,13 +231,13 @@ func printText(w io.Writer, res Result, color bool) {
 		if len(parts) > 0 {
 			fmt.Fprintln(w, "Secret:", strings.Join(parts, ", "))
 		}
-		for _, st := range s.Stores {
-			result := clean(st.Result)
-			if c := statusColor(st.Status); color && c != "" {
-				result = c + result + ansiReset
-			}
-			fmt.Fprintf(w, "Store %s: %s\n", clean(st.Name), result)
+	}
+	for _, st := range res.Stores {
+		result := clean(st.Result)
+		if c := statusColor(st.Status); color && c != "" {
+			result = c + result + ansiReset
 		}
+		fmt.Fprintf(w, "Store %s: %s\n", clean(st.Name), result)
 	}
 
 	if len(res.Certs) > 0 {

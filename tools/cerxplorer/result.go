@@ -15,6 +15,7 @@ type Result struct {
 	Certs  []CertInfo  `json:"certs,omitempty"`
 	Format string      `json:"format,omitempty"` // what was detected/used
 	Keys   []KeyMatch  `json:"keys,omitempty"`   // private keys found and what they match
+	Stores []StoreInfo `json:"stores,omitempty"` // PKCS#12 files (alone or in a Secret) and whether they opened
 	Secret *SecretInfo `json:"secret,omitempty"` // set when the input is a Kubernetes Secret
 	Error  string      `json:"error,omitempty"`
 }
@@ -27,12 +28,13 @@ type Request struct {
 	// Binary says Input is a binary file the caller base64-encoded, which
 	// only changes the label.
 	Binary bool `json:"binary,omitempty"`
-	// Password opens a Secret's .p12 / .pfx entries. It is never returned,
-	// stored or logged.
+	// Password opens PKCS#12 files (.p12 / .pfx), on their own or in a
+	// Secret. It is never returned, stored or logged.
 	Password string `json:"password,omitempty"`
 }
 
-// Parse decodes text input: a certificate chain or a Kubernetes Secret.
+// Parse decodes text input: a certificate chain, a PKCS#12 file or a
+// Kubernetes Secret.
 func Parse(r Request) Result {
 	input, format, binary := r.Input, r.Format, r.Binary
 	if format == "" && !binary {
@@ -41,24 +43,30 @@ func Parse(r Request) Result {
 		}
 	}
 
+	label := DetectFormat(input)
+	// Say what a binary file really was, not how it was transported.
+	if binary {
+		label = "binary file" + strings.TrimPrefix(label, "base64")
+	}
+	if format != "pem" {
+		if data, ok := pkcs12Input(input); ok {
+			var c collected
+			c.addStore("PKCS#12", "", data, r.Password)
+			return c.result(Result{Format: label})
+		}
+	}
+
 	var (
 		certs []*x509.Certificate
-		label string
 		err   error
 	)
 	switch format {
 	case "pem":
 		certs, err = ParsePEMChain(input)
-		label = DetectFormat(input)
 	case "base64":
 		certs, err = ParseBase64Chain(input)
-		label = DetectFormat(input)
 	default:
-		certs, label, err = ParseChain(input)
-	}
-	// Say what a binary file really was, not how it was transported.
-	if binary {
-		label = "binary file" + strings.TrimPrefix(label, "base64")
+		certs, _, err = ParseChain(input)
 	}
 	if err != nil {
 		return Result{Format: label, Error: err.Error()}
@@ -66,13 +74,13 @@ func Parse(r Request) Result {
 	return Result{Certs: Describe(certs), Format: label, Keys: CheckKeys(input, certs)}
 }
 
-// ParseBytes decodes the raw contents of a file, text or binary (DER, .p7b),
-// with the format autodetected. password opens a Secret's .p12 / .pfx entries.
+// ParseBytes decodes the raw contents of a file, text or binary (DER, .p7b,
+// .p12), with the format autodetected. password opens PKCS#12 files.
 func ParseBytes(data []byte, password string) Result {
 	if isText(data) {
 		return Parse(Request{Input: string(data), Password: password})
 	}
-	return Parse(Request{Input: base64.StdEncoding.EncodeToString(data), Binary: true})
+	return Parse(Request{Input: base64.StdEncoding.EncodeToString(data), Binary: true, Password: password})
 }
 
 // Problems lists what is wrong with the result: expired or not yet valid
@@ -95,11 +103,9 @@ func (r Result) Problems() []string {
 			out = append(out, fmt.Sprintf("key #%d: %s", k.Index, k.Result))
 		}
 	}
-	if r.Secret != nil {
-		for _, st := range r.Secret.Stores {
-			if st.Status == "error" {
-				out = append(out, fmt.Sprintf("%s: %s", st.Name, st.Result))
-			}
+	for _, st := range r.Stores {
+		if st.Status == "error" {
+			out = append(out, fmt.Sprintf("%s: %s", st.Name, st.Result))
 		}
 	}
 	return out
@@ -117,60 +123,84 @@ func secretResult(s *Secret, password string) Result {
 		return res
 	}
 
-	var chains [][]*x509.Certificate
+	c := collected{keyPEM: keyPEM}
 	if len(certs) > 0 {
-		chains = append(chains, certs)
+		c.chains = append(c.chains, certs)
+		c.sources = sources
 	}
-	type storeKey struct {
-		source string
-		key    crypto.Signer
-	}
-	var keys []storeKey
 	for _, name := range s.stores {
 		data, err := decodeBase64(s.values[name])
 		if err != nil {
-			s.Info.Stores = append(s.Info.Stores, StoreInfo{Name: name, Status: "error", Result: err.Error()})
+			c.stores = append(c.stores, StoreInfo{Name: name, Status: "error", Result: err.Error()})
 			continue
 		}
-		st, info := openStore(name, data, password)
-		s.Info.Stores = append(s.Info.Stores, info)
-		if st == nil {
-			continue
-		}
-		if len(st.chain) > 0 {
-			chains = append(chains, st.chain)
-		}
-		for _, c := range st.trusted {
-			chains = append(chains, []*x509.Certificate{c})
-		}
-		for range len(st.chain) + len(st.trusted) {
-			sources = append(sources, name)
-		}
-		for _, k := range st.keys {
-			keys = append(keys, storeKey{name, k})
-		}
+		c.addStore(name, name, data, password)
 	}
-
-	if len(chains) == 0 {
-		if len(s.stores) == 0 {
-			res.Error = "the Secret has no tls.crt, ca.crt or .p12 / .pfx entry with certificates"
-		}
-		return res // stores that did not open say why in Secret.Stores
+	if len(c.chains) == 0 && len(s.stores) == 0 {
+		res.Error = "the Secret has no tls.crt, ca.crt or .p12 / .pfx entry with certificates"
+		return res
 	}
+	return c.result(res)
+}
 
+// collected gathers certificates, as separate chains, and keys from several
+// sources, so they are described and checked together.
+type collected struct {
+	chains  [][]*x509.Certificate
+	sources []string // per certificate, in chain order
+	keyPEM  string   // PEM text with private keys (a Secret's tls.key)
+	keys    []sourcedKey
+	stores  []StoreInfo
+}
+
+type sourcedKey struct {
+	source string
+	key    crypto.Signer
+}
+
+// addStore opens a PKCS#12 file named name; its certificates and keys get
+// source (empty for a file on its own).
+func (c *collected) addStore(name, source string, data []byte, password string) {
+	st, info := openStore(name, data, password)
+	c.stores = append(c.stores, info)
+	if st == nil {
+		return
+	}
+	if len(st.chain) > 0 {
+		c.chains = append(c.chains, st.chain)
+	}
+	for _, cert := range st.trusted {
+		c.chains = append(c.chains, []*x509.Certificate{cert})
+	}
+	for range len(st.chain) + len(st.trusted) {
+		c.sources = append(c.sources, source)
+	}
+	for _, k := range st.keys {
+		c.keys = append(c.keys, sourcedKey{source, k})
+	}
+}
+
+// result fills res with the described certificates, the key checks and the
+// stores. With no certificates (stores that did not open) it is not an
+// error: the stores say why.
+func (c *collected) result(res Result) Result {
+	res.Stores = c.stores
+	if len(c.chains) == 0 {
+		return res
+	}
 	var all []*x509.Certificate
-	for _, ch := range chains {
+	for _, ch := range c.chains {
 		all = append(all, ch...)
 	}
-	res.Certs = DescribeChains(chains)
+	res.Certs = DescribeChains(c.chains)
 	for i := range res.Certs {
-		res.Certs[i].Source = sources[i]
+		res.Certs[i].Source = c.sources[i]
 	}
-	res.Keys = CheckKeys(keyPEM, all)
+	res.Keys = CheckKeys(c.keyPEM, all)
 	for i := range res.Keys {
 		res.Keys[i].Source = "tls.key"
 	}
-	for _, k := range keys {
+	for _, k := range c.keys {
 		m := KeyMatch{Index: len(res.Keys) + 1, Source: k.source}
 		matchKey(&m, k.key, all)
 		res.Keys = append(res.Keys, m)

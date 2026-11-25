@@ -10,7 +10,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - per-cert detail card: all fields (`describe.go`) + PEM toggle with Copy button
 - icons (from `web/icons.js`) on buttons, the Detected badge, status badges (ok / clock / warn / error), chain links (link / broken link), and the Secret and key headings; a drop hint shows while a file is dragged over the box
 - Kubernetes Secret input (`secret.go`): YAML / JSON / data-line snippet; decodes `tls.crt`, `ca.crt`, `tls.key` and `*.p12` / `*.pfx`; shows name, namespace, type, ignored entries (e.g. `keystore.jks`); each cert and key has a `source`
-- PKCS#12 entries (`pkcs12.go`, `go-pkcs12`): one password for all (`Request.Password`; CLI env `CERXPLORER_PASSWORD`; UI password box shown when `secret.stores` is non-empty); tried as given, then empty; read as keystore (`DecodeChain`), Java truststore (`DecodeTrustStore`) or any bags (`ToPEM`); `SecretInfo.Stores` = name + status (ok / warn = password needed / error = wrong password or unreadable) + result; error → `Problems()`
+- PKCS#12 (`pkcs12.go`, `go-pkcs12`): a `.p12` / `.pfx` file on its own (binary, or one base64 blob; `isPKCS12`; store name `PKCS#12`, no `source`) or Secret entries; both go through `collected.addStore` (`result.go`); one password for all (`Request.Password`; CLI env `CERXPLORER_PASSWORD`; UI password box shown when `stores` is non-empty); tried as given, then empty; read as keystore (`DecodeChain`), Java truststore (`DecodeTrustStore`) or any bags (`ToPEM`); `Result.Stores` = name + status (ok / warn = password needed / error = wrong password or unreadable) + result; error → `Problems()`
 - chains (`DescribeChains`): each source is its own chain (tls.crt + ca.crt, each keystore, each truststore cert); a chain's last cert links to an issuer in another chain if one signs it; `CertInfo.LinkStatus` ok / warn (last of its chain, issuer missing) / error, used by `Problems()` and CLI colours
 - private key check (`keys.go`): PKCS#8 / PKCS#1 / EC keys in the input matched against cert public keys; encrypted keys reported, not checked
 - API: `POST /api/cerxplorer/parse` `{input, format?, binary?, password?}` (`Request`) → `{certs, format, keys, secret, error}`
@@ -20,7 +20,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 
 ## Rules
 - private keys are only compared in memory: never return, store or log them
-- the `.p12` / `.pfx` password: only passed to `openStore`; never return, store or log it (a test checks the JSON result)
+- the PKCS#12 password: only passed to `openStore`; never return, store or log it (a test checks the JSON result)
 - UI help: Help button on the page (shared `web/help.js`), text from `Readme` via `GET /api/cerxplorer/help`; the input hint on the page is one line, details live in the README
 - CLI help: `-h` (or `dvool help cerxplorer`) prints `printHelp`: README intro, usage + flags from the flag set, then README sections Input, Output, Command line; `README.md` is embedded (`Readme` in `cli.go`); usage errors print only the usage line and a hint, exit 2
 - CLI `-v` (`printDetails`): after the table, one block per cert with a curated set of fields (`detailFields`: subject, issuer, valid from → to, serial hex, SANs, key usage, ext key usage, SHA-256), picked by label from `CertInfo.Fields`; empty ones skipped; everything else only in `-json`

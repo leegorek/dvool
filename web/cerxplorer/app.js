@@ -111,16 +111,16 @@ async function parse(input) {
     });
     const data = await res.json();
     showDetected(data.format ? "Detected: " + data.format : "");
-    // The password box shows once a Secret has .p12 / .pfx entries.
-    passwordRow.hidden = !(data.secret?.stores?.length || password.value);
+    // The password box shows once the input has PKCS#12 files (.p12 / .pfx).
+    passwordRow.hidden = !(data.stores?.length || password.value);
     if (data.error) {
       showError(data.error);
       render([]);
       return;
     }
     showError("");
-    render(data.certs || [], data.keys || [], data.secret);
-    if (data.secret?.stores?.some((s) => s.status === "warn") && !password.value) password.focus();
+    render(data.certs || [], data.keys || [], data.secret, data.stores || []);
+    if (data.stores?.some((s) => s.status === "warn") && !password.value) password.focus();
   } catch (err) {
     showError("Could not reach the local dvool process: " + err.message);
     render([]);
@@ -163,11 +163,12 @@ function linkContent(c) {
   return s;
 }
 
-function render(certs, keys = [], secret = null) {
+function render(certs, keys = [], secret = null, stores = []) {
   results.replaceChildren();
-  // A Secret whose stores need a password has no certificates yet, but
-  // still shows what it holds.
+  // Stores that need a password have no certificates yet, but the Secret
+  // and the stores still show what they hold.
   if (secret) results.append(secretSection(secret));
+  if (stores.length) results.append(storeSection(stores));
   if (!certs.length) return;
 
   if (keys.length) results.append(keySection(keys));
@@ -237,7 +238,22 @@ function secretSection(s) {
   row("Type", s.type);
   row("Decoded", (s.entries || []).join(", "));
   row("Ignored", (s.ignored || []).join(", "));
-  (s.stores || []).forEach((st) => {
+  table.append(tbody);
+
+  const wrap = el("div", { class: "table-wrap" });
+  wrap.append(table);
+  section.append(wrap);
+  return section;
+}
+
+// storeSection lists each PKCS#12 file (.p12 / .pfx) and whether it opened.
+function storeSection(stores) {
+  const section = el("section", { class: "stores" });
+  section.append(heading("lock", `PKCS#12 (${stores.length} store${stores.length === 1 ? "" : "s"})`));
+
+  const table = el("table", { class: "detail" });
+  const tbody = el("tbody");
+  stores.forEach((st) => {
     const tr = el("tr");
     tr.append(el("th", { class: "mono" }, st.name));
     const td = el("td");

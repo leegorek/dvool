@@ -28,6 +28,8 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `19-self-signed-leaf.pem` | Self-signed dev certificate (`CA:false`): "End-entity (self-signed)", "Self-signed — no issuer needed". |
 | `20-issuer-not-ca.pem` | A certificate signed by a leaf: "Signed by #2, but #2 is not a CA". |
 | `21-k8s-secret-java-stores.yaml` | Java app Secret with only `keystore.p12` + `truststore.p12`: nothing to show until the password `demo` is entered; then the keystore chain, its key match and the truststore root. |
+| `22-keystore.p12` | Binary PKCS#12 keystore (password `demo`) — open or drop it: leaf + intermediate, key matches #1. |
+| `23-truststore.p12` | Binary Java truststore (password `demo`): the root CA. |
 
 The badge next to Decode shows what was detected and what was inside, e.g.
 `binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.

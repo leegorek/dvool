@@ -3,6 +3,7 @@ package cerxplorer
 import (
 	"crypto"
 	"crypto/x509"
+	"encoding/asn1"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -10,10 +11,11 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-// StoreInfo describes one PKCS#12 entry of a Secret (e.g. keystore.p12) and
-// whether it could be opened. It never holds the password or the key.
+// StoreInfo describes one PKCS#12 file (alone, or a Secret entry such as
+// keystore.p12) and whether it could be opened. It never holds the password
+// or the key.
 type StoreInfo struct {
-	Name   string `json:"name"`   // Secret data key, e.g. "truststore.p12"
+	Name   string `json:"name"`   // Secret data key, e.g. "truststore.p12", or "PKCS#12" for a file on its own
 	Status string `json:"status"` // "ok", "warn" (password needed) or "error"
 	Result string `json:"result"` // human-readable outcome
 }
@@ -118,4 +120,39 @@ func (s *store) summary() string {
 	default:
 		return "truststore: " + plural(len(s.trusted), "trusted certificate")
 	}
+}
+
+// oidPKCS7Data is PKCS#7 data, the content type of a PFX's authSafe.
+var oidPKCS7Data = asn1.ObjectIdentifier{1, 2, 840, 113549, 1, 7, 1}
+
+// isPKCS12 reports whether b is a DER PKCS#12 (PFX) file: a SEQUENCE of
+// version 3 and an authSafe of type data, optionally followed by MAC data.
+func isPKCS12(b []byte) bool {
+	var pfx struct {
+		Version  int
+		AuthSafe struct {
+			ContentType asn1.ObjectIdentifier
+			Content     asn1.RawValue `asn1:"explicit,optional,tag:0"`
+		}
+		MacData asn1.RawValue `asn1:"optional"`
+	}
+	rest, err := asn1.Unmarshal(b, &pfx)
+	return err == nil && len(rest) == 0 && pfx.Version == 3 && pfx.AuthSafe.ContentType.Equal(oidPKCS7Data)
+}
+
+// pkcs12Input returns the PKCS#12 file in input: one base64 blob (a binary
+// file the caller encoded, or a pasted Secret value) that decodes to one.
+func pkcs12Input(input string) ([]byte, bool) {
+	if looksPEM(input) {
+		return nil, false
+	}
+	tokens, _ := base64Tokens(input)
+	if len(tokens) != 1 {
+		return nil, false
+	}
+	b, err := decodeBase64(tokens[0])
+	if err != nil || !isPKCS12(b) {
+		return nil, false
+	}
+	return b, true
 }

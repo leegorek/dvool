@@ -199,6 +199,10 @@ key EC -pkeyopt ec_paramgen_curve:P-256 -out child.key
 sign child.key "/C=PL/O=dvool Demo/CN=child.dvool.demo" leaf.ext leaf.pem leaf.key child.pem -days 90
 cat child.pem leaf.pem > "$out/20-issuer-not-ca.pem"
 
+# The same stores as files on their own (password "demo"): open or drop them.
+cp keystore.p12 "$out/22-keystore.p12"
+cp truststore.p12 "$out/23-truststore.p12"
+
 # A Java app's Secret: only keystore.p12 + truststore.p12, same password.
 cat > "$out/21-k8s-secret-java-stores.yaml" <<EOF
 apiVersion: v1
