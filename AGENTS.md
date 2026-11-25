@@ -34,6 +34,7 @@ web/help.js          Help button + panel on a tool page, from GET /api/<name>/he
 web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored)
+dev/uishot.py        headless Chromium screenshot of a tool page with given input (layout checks)
 API routes           /api/<name>/...
 ```
 
@@ -83,6 +84,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - `go vet ./...` and `go build ./...` pass
 - `go test ./...` passes (parsing code should have tests)
 - docs, "Current State" and demo data updated if behaviour changed
+- UI changes: check the layout with `dev/uishot.py` (desktop and `--width 390`, light and `--dark`; no sideways scroll); screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
 - go commands in the sandbox: prefix with `GOCACHE=${TMPDIR:-/tmp}/gocache` (`TMPDIR` may be unset)
 
 ## Git
