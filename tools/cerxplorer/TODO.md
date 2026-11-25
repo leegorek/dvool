@@ -28,6 +28,7 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 ## Ideas
 
 ## Done
+- [x] docs: API needs `Content-Type: application/json` (415) and a localhost / IP host (403), with a curl example; `-check` flag text names keystores and Secret checks; password paragraph wrapped; yellow legend lists Secret check warnings
 - [x] dev/uishot.py reports JavaScript errors (uncaught exceptions, console.error, failed loads) and exits 1; all 27 demos clean
 - [x] UI: input hint names keystores (.p12 / .jks), not only "a .p12 file"
 - [x] UI: space below the Keystores section

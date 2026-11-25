@@ -43,7 +43,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	asJSON := fs.Bool("json", false, "print the full result as JSON (same as the API)")
 	verbose := fs.Bool("v", false, "also print the main fields of each certificate (names, SANs, serial, usage, SHA-256)")
-	check := fs.Bool("check", false, "exit 1 on expired certificates, broken chain links or key mismatches")
+	check := fs.Bool("check", false, "exit 1 when something is wrong: validity, chain links, keys, keystores, Secret checks")
 	fs.Usage = func() {} // printed below: full help for -h, a short hint on errors
 	shortUsage := func() {
 		fmt.Fprintln(stderr, "usage:", usageLine)

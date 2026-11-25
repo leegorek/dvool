@@ -54,8 +54,9 @@ dvool cerxplorer -check chain.pem && echo ok          # for scripts and CI
 CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.p12  # .p12 / .pfx / .jks, alone or in a Secret
 ```
 
-The password for keystores (`.p12`, `.pfx`, `.jks`) comes from the environment variable
-`CERXPLORER_PASSWORD`, so it stays out of shell history and process lists.
+The password for keystores (`.p12`, `.pfx`, `.jks`) comes from the
+environment variable `CERXPLORER_PASSWORD`, so it stays out of shell history
+and process lists.
 
 ### More about the options
 
@@ -77,7 +78,8 @@ On a terminal, validity, chain link and key check are coloured:
 - green: fine
 - yellow: needs attention (expires within 30 days, chain stops before the
   root, encrypted key that cannot be checked, keystore that needs a
-  password)
+  password, a Secret's keystore without a `tls.crt` intermediate or
+  truststore with an extra CA)
 - red: wrong
 
 There is no colour when the output is piped or `NO_COLOR` is set.
@@ -109,6 +111,15 @@ autodetected; an optional `"format": "pem" | "base64"` forces one, and an
 optional `"password"` opens keystores (`.p12`, `.pfx`, `.jks`), alone or in
 a Secret. The response is `{certs, format, keys, stores, secret, error}`,
 the same JSON that `dvool cerxplorer -json` prints.
+
+The request must be sent as `Content-Type: application/json` (other types
+get 415), and the server answers only to `localhost` or an IP address, not
+to other host names (403), so other websites cannot use it:
+
+```sh
+curl -s -H 'Content-Type: application/json' \
+  -d "$(jq -Rs '{input: .}' chain.pem)" http://127.0.0.1:8088/api/cerxplorer/parse
+```
 
 ## Details
 
