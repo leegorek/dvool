@@ -6,7 +6,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - one input box; format autodetected (`ParseChain`): PEM, base64 (incl. base64-wrapped PEM, e.g. k8s `tls.crt`), DER, PKCS#7 (`.p7b`, DER or PEM)
 - "Detected" badge shows outer format and contents (`DetectFormat`), e.g. `binary file → PKCS#7 bundle`
 - files can be opened or dropped (text as-is, binary base64-encoded in the browser, sent with `binary: true`)
-- chain summary table: type, CN, key, not after, status (valid / expiring <30 days / expired), chain link check against the next cert; type = root CA / intermediate CA / end-entity, or end-entity (self-signed) for a self-signed non-CA cert (self-signed = signature verifies with its own key, CA or not)
+- chain summary table: type, CN, key, not after, status (valid / expiring <30 days / expired), chain link check against the next cert (signature verifies but next cert is not a CA / lacks cert signing key usage → broken, with that reason); type = root CA / intermediate CA / end-entity, or end-entity (self-signed) for a self-signed non-CA cert (self-signed = signature verifies with its own key, CA or not)
 - per-cert detail card: all fields (`describe.go`) + PEM toggle with Copy button
 - icons (from `web/icons.js`) on buttons, the Detected badge, status badges (ok / clock / warn / error), chain links (link / broken link), and the Secret and key headings; a drop hint shows while a file is dragged over the box
 - Kubernetes Secret input (`secret.go`): YAML / JSON / data-line snippet; decodes `tls.crt`, `ca.crt`, `tls.key`; shows name, namespace, type, ignored entries (e.g. `keystore.p12`); each cert has a `source`

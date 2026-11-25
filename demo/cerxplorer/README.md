@@ -26,6 +26,7 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `17-k8s-secret-wrong-ca.yaml` | `ca.crt` is an unrelated CA: "Issuer does not match subject of #3". |
 | `18-k8s-secret-rotated-ca.yaml` | `ca.crt` has the right name but a new key (CA rotated, secret not updated): "Signature does not verify against #3". |
 | `19-self-signed-leaf.pem` | Self-signed dev certificate (`CA:false`): "End-entity (self-signed)", "Self-signed — no issuer needed". |
+| `20-issuer-not-ca.pem` | A certificate signed by a leaf: "Signed by #2, but #2 is not a CA". |
 
 The badge next to Decode shows what was detected and what was inside, e.g.
 `binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.

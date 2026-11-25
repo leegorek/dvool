@@ -161,6 +161,14 @@ func chainLink(certs []*x509.Certificate, i int) (string, bool) {
 		if err := c.CheckSignatureFrom(next); err == nil {
 			return fmt.Sprintf("Signed by #%d", i+2), true
 		}
+		// The signature can verify while CheckSignatureFrom still fails:
+		// then the next cert holds the key but may not sign certificates.
+		if next.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil {
+			if !next.IsCA {
+				return fmt.Sprintf("Signed by #%d, but #%d is not a CA", i+2, i+2), false
+			}
+			return fmt.Sprintf("Signed by #%d, but #%d lacks the certificate signing key usage", i+2, i+2), false
+		}
 		if !bytes.Equal(c.RawIssuer, next.RawSubject) {
 			return fmt.Sprintf("Issuer does not match subject of #%d — chain is out of order or incomplete", i+2), false
 		}

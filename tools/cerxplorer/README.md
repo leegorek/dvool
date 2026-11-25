@@ -154,7 +154,9 @@ certificate URLs, CRL distribution points, and SHA-256/SHA-1 fingerprints.
 
 Each certificate reports whether it is genuinely signed by the next one in
 the input — so a chain pasted in the wrong order, or missing an intermediate,
-says so explicitly rather than looking fine.
+says so explicitly rather than looking fine. If the signature verifies but the
+next certificate may not sign certificates (it is not a CA, or its key usage
+lacks certificate signing), the link is broken and says why.
 
 Certificates are classified by what they are (self-signed root, intermediate
 CA, end-entity, self-signed end-entity) rather than by their position, so a

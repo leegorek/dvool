@@ -72,3 +72,64 @@ func TestSelfSignedFollowedByCert(t *testing.T) {
 		t.Errorf("link = %q (ok %v)", info.Link, info.LinkOK)
 	}
 }
+
+// signedBy issues a certificate from tmpl, signed by parent (and its key).
+func signedBy(t *testing.T, tmpl, parent *x509.Certificate, parentKey *ecdsa.PrivateKey) *x509.Certificate {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl.SerialNumber = big.NewInt(2)
+	tmpl.NotBefore = time.Now().Add(-time.Hour)
+	tmpl.NotAfter = time.Now().Add(90 * 24 * time.Hour)
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, parent, &key.PublicKey, parentKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func TestChainLinkIssuerNotCA(t *testing.T) {
+	tests := []struct {
+		name   string
+		issuer *x509.Certificate
+		want   string
+	}{
+		{"not a CA", &x509.Certificate{
+			Subject: pkix.Name{CommonName: "issuer"}, BasicConstraintsValid: true,
+		}, "Signed by #2, but #2 is not a CA"},
+		{"no cert signing usage", &x509.Certificate{
+			Subject: pkix.Name{CommonName: "issuer"}, BasicConstraintsValid: true, IsCA: true,
+			KeyUsage: x509.KeyUsageDigitalSignature,
+		}, "Signed by #2, but #2 lacks the certificate signing key usage"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tt.issuer.SerialNumber = big.NewInt(1)
+			tt.issuer.NotBefore = time.Now().Add(-time.Hour)
+			tt.issuer.NotAfter = time.Now().Add(90 * 24 * time.Hour)
+			der, err := x509.CreateCertificate(rand.Reader, tt.issuer, tt.issuer, &key.PublicKey, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			issuer, err := x509.ParseCertificate(der)
+			if err != nil {
+				t.Fatal(err)
+			}
+			leaf := signedBy(t, &x509.Certificate{Subject: pkix.Name{CommonName: "leaf"}}, issuer, key)
+			info := Describe([]*x509.Certificate{leaf, issuer})[0]
+			if info.LinkOK || info.Link != tt.want {
+				t.Errorf("link = %q (ok %v), want %q", info.Link, info.LinkOK, tt.want)
+			}
+		})
+	}
+}

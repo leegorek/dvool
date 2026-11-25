@@ -188,4 +188,10 @@ openssl req -x509 -new -key leaf.key -days 90 -sha256 \
   -addext "subjectAltName=DNS:dev.dvool.demo,DNS:localhost" \
   -out "$out/19-self-signed-leaf.pem"
 
+# A certificate signed by the leaf (not a CA): the signature verifies, but
+# the issuer may not sign certificates → "Signed by #2, but #2 is not a CA".
+key EC -pkeyopt ec_paramgen_curve:P-256 -out child.key
+sign child.key "/C=PL/O=dvool Demo/CN=child.dvool.demo" leaf.ext leaf.pem leaf.key child.pem -days 90
+cat child.pem leaf.pem > "$out/20-issuer-not-ca.pem"
+
 echo "demo files written to $out"
