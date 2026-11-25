@@ -18,7 +18,7 @@
 
     <div class="pane">
       <label for="chain">Certificate chain</label>
-      <p class="hint">Paste, open or drop a certificate chain, a .p12 file, a Kubernetes Secret or a private key — the format is detected automatically. See Help for the details.</p>
+      <p class="hint">Paste, open or drop a certificate chain, keystore (.p12 / .jks), Kubernetes Secret or private key — the format is detected automatically. See Help for details.</p>
       <div class="drop-wrap" id="drop-wrap">
         <textarea id="chain" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;MIIF...&#10;-----END CERTIFICATE-----&#10;&#10;or: kubectl get secret my-tls -o jsonpath=&quot;{.data.tls\.crt}&quot;"></textarea>
         <div class="drop-hint" id="drop-hint" aria-hidden="true">Drop file to decode</div>

@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] UI: input hint says only "a .p12 file"; also .jks (keystore file)
 - [ ] dev/uishot.py: report JavaScript errors from the browser console, not only sideways scroll
 
 ## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
@@ -30,6 +29,7 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 ## Ideas
 
 ## Done
+- [x] UI: input hint names keystores (.p12 / .jks), not only "a .p12 file"
 - [x] UI: space below the Keystores section
 - [x] UI: Chain table fits a 1280px screen: "Not after" is the date only (full time on hover and in the card), text columns wrap above phone width; phones keep one line per row and scroll the table
 - [x] UI phone width: the "Detected" pill (a Secret lists all its entries) did not wrap and widened the page to 521px at 390px; it wraps now
