@@ -109,9 +109,16 @@ func main() {
 		go openBrowser(url)
 	}
 
+	// Timeouts so a slow or stuck client cannot hold a connection open:
+	// reading a request (at most a few MB, from this machine) takes well
+	// under ReadTimeout; WriteTimeout leaves room for slow work such as
+	// keystore key derivation (capped iterations, a few seconds at most).
 	srv := &http.Server{
 		Handler:           localOnly(mux),
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       2 * time.Minute,
 	}
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("dvool: %v", err)
