@@ -267,7 +267,7 @@ function secretSection(s) {
 // storeSection lists each PKCS#12 file (.p12 / .pfx) and whether it opened.
 function storeSection(stores) {
   const section = el("section", { class: "stores" });
-  section.append(heading("lock", `PKCS#12 (${stores.length} store${stores.length === 1 ? "" : "s"})`));
+  section.append(heading("lock", `Keystores (${stores.length})`));
 
   const table = el("table", { class: "detail" });
   const tbody = el("tbody");

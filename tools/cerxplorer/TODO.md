@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] UI: stores section heading says "PKCS#12" also for `.jks`; should be "Keystores"
 - [ ] consistency: compare the keystore leaf with the non-CA certificate in `tls.crt`, not its first one, so a misordered `tls.crt` gives only the chain-order error
 
 ## To test manually (no browser here)
@@ -23,10 +22,12 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 
 - [x] Secret consistency in the UI: paste `13-k8s-secret.yaml`, password `demo`: Secret section has two green rows (`keystore.p12 ↔ tls.crt + tls.key`, `truststore.p12 ↔ ca.crt`); paste `27-k8s-secret-stale-stores.yaml`, password `demo`: both rows red with the reason; long text wraps, also at phone width
 - [x] red badges: `27-k8s-secret-stale-stores.yaml` with `demo`: "Expired" in the chain table sits on the row's line like "Valid"; both Secret check rows have the badge next to the name, in the normal (not mono) font; the long reason wraps inside the badge; a bad input (e.g. `garbage`) still shows the red error box under the input
+- [x] stores heading: `24-keystore.jks` → section "Keystores (1)"; `13-k8s-secret.yaml` → "Keystores (2)"
 
 ## Ideas
 
 ## Done
+- [x] UI: stores section heading "Keystores (n)" (was "PKCS#12", also for `.jks`)
 - [x] UI: red badges (Expired, failed Secret checks) dropped a line and turned monospace: the error box's `.error` rule also hit `badge error`; renamed to `.error-box`; long badge text wraps in detail tables
 - [x] crash fix: a `.jks` key entry without certificates is refused ("private key entry … has no certificate"); empty chains are skipped in `DescribeChains` and `checkKeystore`
 - [x] Secret consistency check: keystore ↔ `tls.crt` + `tls.key`, truststore ↔ `ca.crt`; mismatch red and a `-check` problem
