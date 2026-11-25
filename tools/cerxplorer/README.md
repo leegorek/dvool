@@ -104,9 +104,8 @@ The web UI is served at `/cerxplorer/` (source: `web/cerxplorer/`).
 `POST /api/cerxplorer/parse` with `{"input": "..."}`. The format is
 autodetected; an optional `"format": "pem" | "base64"` forces one, and an
 optional `"password"` opens keystores (`.p12`, `.pfx`, `.jks`), alone or in
-a Secret. The
-response is `{certs, format, keys, secret, error}`, the same JSON that
-`dvool cerxplorer -json` prints.
+a Secret. The response is `{certs, format, keys, stores, secret, error}`,
+the same JSON that `dvool cerxplorer -json` prints.
 
 ## Details
 

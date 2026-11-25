@@ -15,7 +15,7 @@ type Result struct {
 	Certs  []CertInfo  `json:"certs,omitempty"`
 	Format string      `json:"format,omitempty"` // what was detected/used
 	Keys   []KeyMatch  `json:"keys,omitempty"`   // private keys found and what they match
-	Stores []StoreInfo `json:"stores,omitempty"` // PKCS#12 files (alone or in a Secret) and whether they opened
+	Stores []StoreInfo `json:"stores,omitempty"` // keystores (PKCS#12, JKS; alone or in a Secret) and whether they opened
 	Secret *SecretInfo `json:"secret,omitempty"` // set when the input is a Kubernetes Secret
 	Error  string      `json:"error,omitempty"`
 }
@@ -28,13 +28,13 @@ type Request struct {
 	// Binary says Input is a binary file the caller base64-encoded, which
 	// only changes the label.
 	Binary bool `json:"binary,omitempty"`
-	// Password opens PKCS#12 files (.p12 / .pfx), on their own or in a
+	// Password opens keystores (.p12, .pfx, .jks), on their own or in a
 	// Secret. It is never returned, stored or logged.
 	Password string `json:"password,omitempty"`
 }
 
-// Parse decodes text input: a certificate chain, a PKCS#12 file or a
-// Kubernetes Secret.
+// Parse decodes text input: a certificate chain, a keystore (PKCS#12 or
+// JKS) or a Kubernetes Secret.
 func Parse(r Request) Result {
 	input, format, binary := r.Input, r.Format, r.Binary
 	if format == "" && !binary {
@@ -75,7 +75,7 @@ func Parse(r Request) Result {
 }
 
 // ParseBytes decodes the raw contents of a file, text or binary (DER, .p7b,
-// .p12), with the format autodetected. password opens PKCS#12 files.
+// .p12, .jks), with the format autodetected. password opens keystores.
 func ParseBytes(data []byte, password string) Result {
 	if isText(data) {
 		return Parse(Request{Input: string(data), Password: password})
@@ -85,7 +85,7 @@ func ParseBytes(data []byte, password string) Result {
 
 // Problems lists what is wrong with the result: expired or not yet valid
 // certificates, broken chain links, private keys that match nothing and
-// PKCS#12 stores that could not be opened. A chain that simply stops before
+// keystores that could not be opened. A chain that simply stops before
 // the root (e.g. leaf + intermediate, the usual server chain) is not a
 // problem: the last certificate's issuer may be missing from the input.
 func (r Result) Problems() []string {

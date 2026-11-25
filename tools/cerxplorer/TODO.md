@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] docs: README "API" and `AGENTS.md` API line miss `stores` in the response; `result.go` comments (`Result.Stores`, `Request.Password`, `Parse`, `ParseBytes`) say PKCS#12 only, not JKS
 
 ## To test manually (no browser here)
 Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`sh demo/cerxplorer/gen.sh`).
@@ -23,6 +22,7 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 ## Ideas
 
 ## Done
+- [x] docs: `stores` in the API response; `result.go` comments mention JKS
 - [x] UI chain link colour from `linkStatus`: issuer missing at the end of a chain is yellow, as in the CLI
 - [x] PKCS#12 iteration cap (1 000 000, MAC + PBE / PBKDF2 params in the readable parts) so a crafted file cannot hang the tool
 - [x] Java `.jks` keystores (in Secrets and on their own); JCEKS reported as unsupported
