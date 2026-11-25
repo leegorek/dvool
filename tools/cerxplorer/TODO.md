@@ -3,6 +3,8 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
+- [ ] UI: input hint says only "a .p12 file"; also .jks (keystore file)
+- [ ] dev/uishot.py: report JavaScript errors from the browser console, not only sideways scroll
 
 ## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
 Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`sh demo/cerxplorer/gen.sh`).
@@ -23,10 +25,13 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 - [x] red badges: `27-k8s-secret-stale-stores.yaml` with `demo`: "Expired" in the chain table sits on the row's line like "Valid"; both Secret check rows have the badge next to the name, in the normal (not mono) font; the long reason wraps inside the badge; a bad input (e.g. `garbage`) still shows the red error box under the input
 - [x] stores heading: `24-keystore.jks` → section "Keystores (1)"; `13-k8s-secret.yaml` → "Keystores (2)"
 - [x] phone width: `27-k8s-secret-stale-stores.yaml` with `demo` at phone width: the "Detected" pill wraps, no sideways scroll; password label mentions .jks
+- [x] Chain table: `27-k8s-secret-stale-stores.yaml` with `demo` on a laptop-size window: the whole table, Chain column included, fits without sideways scrolling; hover a "Not after" date shows the time; Keystores section has space below it
 
 ## Ideas
 
 ## Done
+- [x] UI: space below the Keystores section
+- [x] UI: Chain table fits a 1280px screen: "Not after" is the date only (full time on hover and in the card), text columns wrap above phone width; phones keep one line per row and scroll the table
 - [x] UI phone width: the "Detected" pill (a Secret lists all its entries) did not wrap and widened the page to 521px at 390px; it wraps now
 - [x] UI password label: "Password for keystores (.p12 / .pfx / .jks)" (said only .p12 / .pfx)
 - [x] consistency: keystore compared with the first non-CA certificate of `tls.crt`, so a misordered `tls.crt` gives only the chain-order error

@@ -26,7 +26,14 @@ table {
   padding: 9px 12px;
   border-bottom: 1px solid var(--border);
   vertical-align: top;
-  white-space: nowrap;
+}
+
+/* On a laptop screen the text columns (type, name, key, chain link) wrap
+   so the table fits; short ones stay on one line. Phones keep one line per
+   row and scroll the table instead of getting very tall rows. */
+.summary th, .summary td.nowrap { white-space: nowrap; }
+@media (max-width: 600px) {
+  .summary td { white-space: nowrap; }
 }
 
 .summary th {
@@ -194,7 +201,7 @@ details.pem pre {
 
 /* ---------- private key check ---------- */
 
-.keys, .secret { margin-bottom: 26px; }
+.keys, .secret, .stores { margin-bottom: 26px; }
 
 /* password box for a Secret's .p12 / .pfx entries, shown when it has some */
 .password-row {

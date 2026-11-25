@@ -202,14 +202,15 @@ function summarySection(certs) {
   const tbody = el("tbody");
   certs.forEach((c) => {
     const tr = el("tr");
-    tr.append(el("td", {}, String(c.index)));
-    if (fromSecret) tr.append(el("td", { class: "mono" }, c.source || ""));
+    tr.append(el("td", { class: "nowrap" }, String(c.index)));
+    if (fromSecret) tr.append(el("td", { class: "mono nowrap" }, c.source || ""));
     tr.append(el("td", {}, c.position));
     tr.append(el("td", {}, c.commonName));
     tr.append(el("td", {}, c.keyInfo));
-    tr.append(el("td", {}, c.notAfter));
+    // The date is enough here (the card has the time); hover shows it all.
+    tr.append(el("td", { class: "nowrap", title: c.notAfter }, c.notAfter.slice(0, 10)));
 
-    const status = el("td");
+    const status = el("td", { class: "nowrap" });
     status.append(certBadge(c));
     tr.append(status);
 
