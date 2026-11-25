@@ -159,6 +159,12 @@ function heading(iconName, text) {
   return h;
 }
 
+// LINK_CLASS colours a chain link by its status: ok green, warn (the chain
+// stops before its root, issuer not in the input) yellow, error red — the
+// same as the command line.
+const LINK_CLASS = { ok: "link-ok", warn: "link-warn", error: "link-bad" };
+const linkClass = (c) => LINK_CLASS[c.linkStatus] || "link-bad";
+
 // linkContent builds the chain-link text with a link / broken-link icon.
 function linkContent(c) {
   const s = el("span", { class: "line with-icon" });
@@ -207,7 +213,7 @@ function summarySection(certs) {
     status.append(certBadge(c));
     tr.append(status);
 
-    const link = el("td", { class: c.linkOk ? "link-ok" : "link-bad" });
+    const link = el("td", { class: linkClass(c) });
     link.append(linkContent(c));
     tr.append(link);
     tbody.append(tr);
@@ -345,7 +351,7 @@ function certCard(c) {
   // certificate, so it is shown last rather than mixed in with the fields.
   const linkRow = el("tr");
   linkRow.append(el("th", {}, "Position in this chain"));
-  const linkTd = el("td", { class: c.linkOk ? "link-ok" : "link-bad" });
+  const linkTd = el("td", { class: linkClass(c) });
   linkTd.append(linkContent(c));
   linkRow.append(linkTd);
   tbody.append(linkRow);

@@ -3,7 +3,6 @@
 Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- [ ] UI chain link colour from `linkStatus`: "issuer missing" at the end of a chain is red in the UI (`linkOk`), yellow in the CLI and README; add a `link-warn` style
 - [ ] docs: README "API" and `AGENTS.md` API line miss `stores` in the response; `result.go` comments (`Result.Stores`, `Request.Password`, `Parse`, `ParseBytes`) say PKCS#12 only, not JKS
 
 ## To test manually (no browser here)
@@ -18,10 +17,13 @@ Run `make run` (or `dvool`), open `/cerxplorer/`, regenerate demo data first (`s
 - [x] file over 4 MiB: "too large" message, nothing sent
 - [x] small screen (about phone width, or F12 → phone icon): certificate cards, Secret and PKCS#12 sections show each label above its value, text wraps by words (fixed: was one letter per line); password row wraps; no sideways scrolling except inside the summary table
 - [x] dark mode: switch the OS (or browser) to the dark theme and reload: the password field has a dark background and its text and dots are readable
+- [x] chain link colours: `03-incomplete-chain.pem` → yellow "Issuer is not present…" (was red); `02-wrong-order.pem` → red links; `01-valid-chain.pem` → all green; summary table and card (dark mode)
+- [x] chain link colours in light mode: the yellow `link-warn` text is readable
 
 ## Ideas
 
 ## Done
+- [x] UI chain link colour from `linkStatus`: issuer missing at the end of a chain is yellow, as in the CLI
 - [x] PKCS#12 iteration cap (1 000 000, MAC + PBE / PBKDF2 params in the readable parts) so a crafted file cannot hang the tool
 - [x] Java `.jks` keystores (in Secrets and on their own); JCEKS reported as unsupported
 - [x] a `.p12` / `.pfx` file on its own (open / drop / paste base64 / CLI)

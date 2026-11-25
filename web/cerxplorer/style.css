@@ -127,6 +127,7 @@ td.warn .line:last-child  { color: var(--warn); font-weight: 600; }
 td.error .line:last-child { color: var(--error); font-weight: 600; }
 
 .link-ok  { color: var(--ok); }
+.link-warn { color: var(--warn); font-weight: 600; }
 .link-bad { color: var(--error); font-weight: 600; }
 
 /* icon + text, icon kept on the first line when the text wraps */

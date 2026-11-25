@@ -94,6 +94,8 @@ There is no colour when the output is piped or `NO_COLOR` is set.
   password box; type the password and press Enter
 - the summary table is on top; below it is one card per certificate with all
   fields and its PEM (with a Copy button)
+- status and chain link colours mean the same as on the command line
+  (green fine, yellow needs attention, red wrong)
 
 ## API
 
