@@ -63,7 +63,7 @@ A tool's help is built from its README, so the two always agree.
 
 ## Demo data
 
-`demo/cerxplorer/gen.sh` (needs `openssl`; `keytool` for the `.jks`
+`demo/cerxplorer/gen.sh` (needs `openssl` 3.4+; `keytool` for the `.jks`
 samples) writes sample chains, keystores and Secrets — valid, expired,
 misordered, mismatched — to `demo/cerxplorer/local/`. Its
 [README](demo/cerxplorer/README.md) says what each one shows.

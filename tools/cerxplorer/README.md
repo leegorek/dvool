@@ -1,9 +1,10 @@
 # cerxplorer — certificate explorer
 
-Reads X.509 certificate chains: decodes every certificate in the order you
-supplied it, checks how the chain links, and tells you which certificate a
-private key belongs to. Everything is parsed locally; nothing is sent
-anywhere.
+Reads X.509 certificate chains, keystores (PKCS#12, JKS) and Kubernetes
+Secrets: shows every certificate, checks expiry and how the chain links,
+tells you which certificate a private key belongs to, and whether a Secret's
+keystores agree with its PEM entries. Everything is parsed locally; nothing
+is sent anywhere.
 
 <!-- The intro above and the sections Input, Output, Command line and Web UI
      are also the tool's built-in help (`dvool cerxplorer -h`). Keep them
@@ -14,9 +15,9 @@ anywhere.
 The format is detected automatically:
 
 - PEM chain: one or more `CERTIFICATE` (or OpenSSL `TRUSTED CERTIFICATE`)
-  blocks, or a `PKCS7` block; may be
-  indented, as in YAML (`stringData`, ConfigMaps, Helm values), or inside
-  JSON strings with `\n` escapes (Vault, `kubectl -o json`, Terraform)
+  blocks, or a `PKCS7` block; also indented, as in YAML (`stringData`,
+  ConfigMaps, Helm values), or inside JSON strings with `\n` escapes (Vault,
+  `kubectl -o json`, Terraform)
 - base64 of a chain, e.g. the `tls.crt` value of a Kubernetes TLS secret
 - binary files: DER certificate, PKCS#7 bundle (`.p7b`), keystore or
   truststore (PKCS#12 `.p12` / `.pfx`, Java `.jks`)
@@ -80,9 +81,9 @@ On a terminal, validity, chain link and key check are coloured:
 
 - green: fine
 - yellow: needs attention (expires within 30 days, chain stops before the
-  root, the same certificate listed twice in a row, encrypted key that cannot be checked, keystore that needs a
-  password, a Secret's keystore without a `tls.crt` intermediate or
-  truststore with an extra CA)
+  root, the same certificate listed twice in a row, encrypted key that
+  cannot be checked, keystore that needs a password, a Secret's keystore
+  without a `tls.crt` intermediate or truststore with an extra CA)
 - red: wrong
 
 There is no colour when the output is piped or `NO_COLOR` is set.
@@ -128,12 +129,15 @@ curl -s -H 'Content-Type: application/json' \
 
 ### Input formats
 
-Input that contains `-----BEGIN` is read as PEM, anything else as base64.
+A Kubernetes Secret is recognised by its data entries; other input that
+contains `-----BEGIN` is read as PEM, and anything else as base64 (a binary
+file is base64-encoded first).
 
 In the web UI, files (`.pem`, `.crt`, `.cer`, `.der`, `.p7b`, `.p12`,
-`.pfx`, `.jks`) can be opened or dropped. Text files go in unchanged; binary ones (which can't be pasted)
-are base64-encoded by the browser and labelled "binary file", and the same
-detection applies. The command line reads any of them directly.
+`.pfx`, `.jks`) can be opened or dropped. Text files (UTF-8, any language)
+go in unchanged; binary ones are base64-encoded by the browser and labelled
+"binary file", and the same detection applies. The command line reads any of
+them directly.
 
 **PEM chain** — one or more `-----BEGIN CERTIFICATE-----` blocks. `PKCS7`
 blocks are expanded into the certificates they carry. Other block types
@@ -172,7 +176,9 @@ decoded; the certificates are listed `tls.crt` first, then `ca.crt`, so the
 chain check runs leaf → CA, and each one shows which entry it came from.
 `tls.key` goes through the private key check. The Secret's name, namespace
 and type are shown when present. Other file-like entries (e.g.
-`server.der`) are listed as ignored.
+`server.der`) are listed as ignored. A Secret written with `stringData`
+(plain PEM in YAML) is read as PEM: its certificates and key are checked,
+but its name and entries are not shown.
 
 `.p12` / `.pfx` entries (PKCS#12, e.g. `keystore.p12` and `truststore.p12`
 of a Java app, or cert-manager's keystores) are opened with the password,
@@ -230,11 +236,12 @@ constraints, key usage and extended key usage, subject and authority key
 identifiers, certificate policies, name constraints, OCSP responders, issuing
 certificate URLs, CRL distribution points, and SHA-256/SHA-1 fingerprints.
 
-Each certificate reports whether it is genuinely signed by the next one in
-the input — so a chain pasted in the wrong order, or missing an intermediate,
-says so explicitly rather than looking fine. If the signature verifies but the
-next certificate may not sign certificates (it is not a CA, or its key usage
-lacks certificate signing), the link is broken and says why.
+The chain link says why it is broken: the next certificate is not a CA or
+may not sign certificates, its name does not match, or the signature does
+not verify. Roots one after another (a CA bundle, or a `ca.crt` with the old
+and the new root during a CA rotation) are fine, and the certificate before
+them may be signed by any of them. The same certificate twice in a row (as
+Vault sends its intermediate) is yellow "listed twice", not broken.
 
 Certificates are classified by what they are (self-signed root, intermediate
 CA, end-entity, self-signed end-entity) rather than by their position, so a
@@ -259,7 +266,6 @@ yet valid.
 - JCEKS keystores (`.jceks`) are not read; convert them to PKCS#12 with
   `keytool -importkeystore`. In a `.jks`, every private key must use the
   store password.
-
 - One input (a paste, a file, or stdin) may be at most 4 MiB, in the web UI
   and on the command line; larger input is rejected with a clear error.
 - PKCS#7 support extracts the certificate bag only. Signatures and signed

@@ -3,7 +3,8 @@
 Dummy certificates for presenting cerxplorer. All names are fake
 (`*.dvool.demo`, "dvool Demo … CA") and the keys are throwaway.
 
-Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file, copy everything, paste into the cerxplorer box, press Decode.
+Files are generated into `demo/cerxplorer/local/` (see Generating). Open or
+drop a file onto the cerxplorer box, or paste its text and press Decode.
 
 | File | What it shows |
 | --- | --- |
@@ -32,12 +33,12 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `23-truststore.p12` | Binary Java truststore (password `demo`): the root CA. |
 | `24-keystore.jks` | Java KeyStore (JKS, password `changeit`): leaf + intermediate and its key. Only made when `keytool` (Java) is installed. |
 | `25-truststore.jks` | JKS truststore (password `changeit`): the root CA. Without the password the certificates still show. Needs `keytool`. |
+| `26-k8s-secret-jks.yaml` | Secret with `keystore.jks` + `truststore.jks` (password `changeit`): certificates show at once, the key check and integrity need the password. Needs `keytool`. |
 | `27-k8s-secret-stale-stores.yaml` | `tls.crt` renewed, stores not (password `demo`): red "holds an older certificate than tls.crt" for `keystore.p12`, red "lacks dvool Demo Root CA from ca.crt" for `truststore.p12`; `-check` fails. |
 | `28-k8s-secret-stringdata.yaml` | Secret written with `stringData`: plain PEM indented in YAML `|` blocks. Read as PEM (no Secret name shown): leaf → intermediate → root, `tls.key` matches #1. |
 | `29-vault-pki-issue.json` | Vault PKI answer (`vault write -format=json pki/issue/…`): PEM in JSON strings with `\n` escapes. Leaf, intermediate (as issuer and again in `ca_chain`, as Vault sends it: yellow "Same certificate as #3 — listed twice"), root; key matches #1; `-check` passes. |
 | `30-k8s-secret-ca-rotation.yaml` | CA rotation in progress: `ca.crt` holds the new root, then the old one (same name, other key). Both roots are green on their own; the intermediate is "Signed by #4" (the old root); `-check` passes. With the password `demo`, `truststore.p12 ↔ ca.crt` turns red: the truststore was not given the new root yet. |
 | `31-trusted-root.pem` | Leaf + intermediate + the root as OpenSSL `TRUSTED CERTIFICATE` (`openssl x509 -trustout`, as in Fedora / RHEL `ca-bundle.trust.crt`): read like a plain chain, trust settings ignored. |
-| `26-k8s-secret-jks.yaml` | Secret with `keystore.jks` + `truststore.jks` (password `changeit`): certificates show at once, the key check and integrity need the password. Needs `keytool`. |
 
 The badge next to Decode shows what was detected and what was inside, e.g.
 `binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.

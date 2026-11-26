@@ -3,25 +3,52 @@
 User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxplorer/`.
 
 ## Current State
-- one input box; format autodetected (`ParseChain`): PEM (`CERTIFICATE`, `X509 CERTIFICATE`, `TRUSTED CERTIFICATE` with OpenSSL's trust settings dropped by `withoutTrust`; negative serial numbers allowed via `//go:debug x509negativeserial=1` in `main.go`, as old roots in trust bundles have them; `cleanPEM` in `Parse` first: `\n` escapes from JSON output (Vault, `kubectl -o json`, Terraform) unescaped, markers moved onto their own lines, lines unindented for YAML `stringData` / ConfigMaps; a `stringData` Secret is read as plain PEM, no Secret info), base64 (incl. base64-wrapped PEM, e.g. k8s `tls.crt`), DER, PKCS#7 (`.p7b`, DER or PEM)
-- "Detected" badge shows outer format and contents (`DetectFormat`), e.g. `binary file → PKCS#7 bundle`; left out when parsing fails and the label would only be a bare `base64` (empty input, a plain word)
-- unrecognised input: one file or base64 blob → "not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the file is damaged" (e.g. a cut-off `.p12`; "the input" for pasted text); "entry #n:" only prefixes errors in a list of several base64 entries
-- files can be opened or dropped (text as-is, binary base64-encoded in the browser, sent with `binary: true`); text = valid UTF-8 in any language without control characters other than tab and line breaks, a leading byte order mark dropped (`isText` in Go, `decodeText` in the UI: keep them alike)
-- UI errors: `result.error` in the error box; a non-JSON reply (e.g. the server guard's plain-text 403 / 415) → "Server answered HTTP <code>: <its text>"; no reply at all → "Could not reach the local dvool process"
-- UI decode in progress: after 300 ms the Detected pill says "Decoding…" and the old results dim (`#results.stale`); requests are numbered (`seq`) and only the latest reply is shown (Clear drops a pending one too)
-- chain summary table: type, CN, key, not after (UI: date only, full time on hover and in the card), status (valid / expiring <30 days / expired), chain link check against the next cert (roots one after another are a bundle, each green on its own; the cert before such a run may be signed by any root in it, e.g. a `ca.crt` with new + old root; signature verifies but next cert is not a CA / lacks cert signing key usage → broken, with that reason); type = root CA / intermediate CA / end-entity, or end-entity (self-signed) for a self-signed non-CA cert (self-signed = signature verifies with its own key, CA or not)
-- UI sections, top to bottom: Kubernetes Secret (with check rows), Keystores (n), Private key check, Chain table, one card per cert; summary tables wrap their text columns above 600 px and scroll inside their frame on phones; detail tables put each label above its value on phones; long badge text wraps in detail tables; the Detected pill wraps
-- per-cert detail card: all fields (`describe.go`) + PEM toggle with Copy button
-- icons (from `web/icons.js`) on buttons, the Detected badge, status badges (ok / clock / warn / error), chain links (link / broken link), and the Secret and key headings; a drop hint shows while a file is dragged over the box
-- Kubernetes Secret input (`secret.go`): YAML / JSON / data-line snippet; decodes `tls.crt`, `ca.crt`, `tls.key` and keystore entries (`*.p12`, `*.pfx`, `*.jks`); shows name, namespace, type, ignored file-like entries (e.g. `server.der`); each cert and key has a `source`
-- keystores: PKCS#12 (`pkcs12.go`, `go-pkcs12`) and JKS (`jks.go`, own stdlib reader: SHA-1 digest + Sun KeyProtector; certs readable without password, keys and integrity need it; a wrong password still lists the certs, store red "Wrong password — …"; a key entry without certificates is refused; JCEKS rejected; PKCS#12 refused before decoding when its readable parts ask for more than `maxPBEIterations` (1 000 000) iterations: `checkIterations` reads MAC data and walks the DER for PKCS#12 PBE / PBKDF2 params, incl. PBES2 / PBMAC1; inner settings it cannot see are bounded by time: `decodeWithin` gives the keystores of one input `storeBudget` (5 s, `collected.deadline`) and runs one PKCS#12 decoding at a time (`decodeSlot`; a decoding past its deadline keeps running until done, so at most one core); at most `maxSecretStores` (16) keystores per Secret); a file on its own (binary, or one base64 blob; `storeKind`; store name `PKCS#12` / `JKS`, no `source`) or Secret entries (`*.p12`, `*.pfx`, `*.jks`); both go through `collected.addStore` (`result.go`); one password for all (`Request.Password`; CLI env `CERXPLORER_PASSWORD`; UI password box shown only while `stores` is non-empty, password cleared when it hides); tried as given, then empty; read as keystore (`DecodeChain`), Java truststore (`DecodeTrustStore`) or any bags (`ToPEM`); `Result.Stores` = name + status (ok / warn = password needed / error = wrong password or unreadable; not PKCS#12 or JKS at all → "not a PKCS#12 or JKS file, or it is damaged", never the raw asn1 error) + result; error → `Problems()`
-- Secret consistency (`consistency.go`): each opened store is compared with the PEM entries (`checkStore`): keystore (has key entries) ↔ `tls.crt` leaf (first non-CA cert, `tlsLeaf`) + chain (other certs may come from `ca.crt`) + `tls.key`; truststore ↔ `ca.crt` (missing = error, extra = warn); results in `SecretInfo.Checks` (name, status, result); errors → `Problems()`; CLI `Check …` lines, UI rows in the Secret section
-- chains (`DescribeChains`): each source is its own chain (tls.crt + ca.crt, each keystore, each truststore cert); a chain's last cert links to an issuer in another chain if one signs it (candidates filtered by name first, at most `maxIssuerCandidates` (8) signature checks: `RawIssuer` = `RawSubject`, as Go's Verify does; 400 single-cert chains in ms, not 20 s); `CertInfo.LinkStatus` ok / warn (last of its chain, issuer missing; or the same certificate twice in a row, e.g. Vault's `issuing_ca` + `ca_chain`: "Same certificate as #n — listed twice") / error, used by `Problems()`, CLI colours and UI link colours (`link-ok` / `link-warn` / `link-bad`)
-- private key check (`keys.go`): PKCS#8 / PKCS#1 / EC keys in the input matched against cert public keys; encrypted keys reported, not checked
-- API: `POST /api/cerxplorer/parse` `{input, format?, binary?, password?}` (`Request`) → `{certs, format, keys, stores, secret, error}`
-- size limit: `maxInput` (4 MiB) per input, the same in UI (`MAX_FILE`; a bigger file is refused before sending and the old results, Detected pill and password box are cleared, the box keeps its text), API and CLI; for `binary` the decoded size counts; request body capped at `maxRequest` (2× for base64 + JSON); over the limit → `errTooLarge`
-- `Parse(Request)` / `ParseBytes(data, password)` (`result.go`) hold the whole parse flow and return `Result`; the API handler and the CLI both call them
-- CLI (`cli.go`, `Run`): `dvool cerxplorer [-v] [-json] [-check] [file]`; file or piped stdin, no server; no file and stdin is a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret line, summary table, key checks; `-json` = same JSON as the API; `-check` exits 1 on `Result.Problems()` (cert status error, broken link, key mismatch, keystore error, Secret check error; a missing issuer of the last cert is fine, so leaf + intermediate passes); exit 1 on parse error, 2 on usage / read error
+
+### Input
+- one input box; `Parse(Request)` / `ParseBytes(data, password)` (`result.go`) hold the whole flow and return `Result`; the API handler and the CLI both call them
+- detected: Kubernetes Secret, keystore file, PEM, base64 (incl. base64-wrapped PEM), DER, PKCS#7 (`.p7b`, DER or PEM)
+- PEM blocks: `CERTIFICATE`, `X509 CERTIFICATE`, `TRUSTED CERTIFICATE` (OpenSSL trust settings dropped by `withoutTrust`); negative serials allowed (`//go:debug x509negativeserial=1` in `main.go`; old roots in trust bundles have them)
+- `cleanPEM` runs first: unescapes `\n` from JSON output (Vault, `kubectl -o json`, Terraform), puts BEGIN / END markers on their own lines, unindents YAML (`stringData`, ConfigMaps); a `stringData` Secret is therefore read as plain PEM, without Secret info
+- files opened or dropped: text as-is, binary base64-encoded and sent with `binary: true`; text = valid UTF-8 without control characters other than tab and line breaks, leading byte order mark dropped (`isText` in Go, `decodeText` in the UI: keep them alike)
+- "Detected" label (`DetectFormat`), e.g. `binary file → PKCS#7 bundle`; left out when parsing fails and it would only say `base64`
+- unrecognised file or blob → "not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the file is damaged" ("the input" for pasted text); "entry #n:" only in lists of several base64 entries
+- size limit `maxInput` (4 MiB) in UI (`MAX_FILE`), API and CLI; for `binary` the decoded size counts; request body capped at `maxRequest`; over → `errTooLarge`
+
+### Kubernetes Secrets (`secret.go`, `consistency.go`)
+- YAML, JSON or data-line snippet; decodes `tls.crt`, `ca.crt`, `tls.key` and keystore entries (`*.p12`, `*.pfx`, `*.jks`); shows name, namespace, type, ignored file-like entries (e.g. `server.der`); every cert and key has a `source`
+- consistency (`checkStore`): keystore ↔ `tls.crt` leaf (first non-CA cert, `tlsLeaf`) + chain (may come from `ca.crt`) + `tls.key`; truststore ↔ `ca.crt` (missing = error, extra = warn); results in `SecretInfo.Checks`; CLI `Check …` lines, UI rows in the Secret section
+
+### Keystores (`pkcs12.go` with `go-pkcs12`, `jks.go`)
+- a file on its own (binary or one base64 blob; `storeKind`; store name `PKCS#12` / `JKS`, no `source`) or Secret entries; both go through `collected.addStore` → `openStoreUntil`
+- one password for all (`Request.Password`; CLI env `CERXPLORER_PASSWORD`; UI password box only while `stores` is non-empty, cleared when it hides); PKCS#12 tries it as given, then empty
+- PKCS#12 read as keystore (`DecodeChain`), truststore (`DecodeTrustStore`) or any bags (`ToPEM`)
+- JKS: own stdlib reader (SHA-1 digest, Sun KeyProtector); certs readable without password, keys and integrity need it; a wrong password still lists the certs, store red; a key entry without certificates is refused; JCEKS rejected
+- `Result.Stores`: name, status (ok / warn = password needed / error = wrong password or unreadable), result; not a keystore at all → "not a PKCS#12 or JKS file, or it is damaged"
+
+### Work limits
+- `checkIterations` refuses a PKCS#12 whose readable parts ask for more than `maxPBEIterations` (1 000 000), MAC and PBE / PBKDF2 / PBES2 / PBMAC1 params
+- settings inside encrypted data: `decodeWithin` gives the keystores of one input `storeBudget` (5 s, `collected.deadline`) and runs one PKCS#12 decoding at a time (`decodeSlot`); an overrun keeps running until done, so it costs at most one core
+- at most `maxSecretStores` (16) keystores per Secret; at most `maxIssuerCandidates` (8) signature checks per cert when linking across chains
+
+### Chains and checks (`describe.go`, `keys.go`)
+- each source is its own chain (tls.crt + ca.crt, each keystore, each truststore cert); a chain's last cert links to a signer in another chain (names compared first, as Go's Verify does)
+- link to the next cert: ok when it signs; broken with the reason (not a CA, no cert signing key usage, name mismatch, bad signature); roots one after another are a bundle, each ok, and the cert before them may be signed by any of them (e.g. `ca.crt` with new + old root)
+- `CertInfo.LinkStatus`: ok / warn (last of its chain with issuer missing; same certificate twice in a row, "listed twice", e.g. Vault's `issuing_ca` + `ca_chain`) / error
+- type: root CA / intermediate CA / end-entity / end-entity (self-signed); self-signed = verifies with its own key, CA or not
+- validity: valid / expiring (< 30 days, warn) / expired or not yet valid (error)
+- private keys (PKCS#8 / PKCS#1 / EC) matched against cert public keys; encrypted keys reported, not checked
+- `Result.Problems()` (used by `-check`): cert status error, link error, key mismatch, keystore error, Secret check error
+
+### UI (`web/cerxplorer/`)
+- sections, top to bottom: Kubernetes Secret (with check rows), Keystores (n), Private key check, Chain table (UI shows the date only, full time on hover), one card per cert with all fields and a PEM toggle with Copy
+- icons from `web/icons.js` on buttons, the Detected pill, badges (ok / clock / warn / error), chain links and headings; drop hint while a file is dragged over the box
+- decode in progress: after 300 ms "Decoding…" and old results dimmed (`#results.stale`); requests numbered (`seq`), only the latest reply shown, Clear drops a pending one
+- errors: `result.error` in the error box; non-JSON reply → "Server answered HTTP <code>: <text>"; no reply → "Could not reach the local dvool process"; a file over 4 MiB is refused before sending and clears the old results
+- layout: summary tables wrap text above 600 px and scroll in their frame on phones; detail tables stack label over value on phones; badges and the Detected pill wrap
+
+### CLI and API
+- `dvool cerxplorer [-v] [-json] [-check] [file]` (`cli.go`, `Run`): file or piped stdin; no file and stdin a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret and store lines, summary table, key checks; `-json` = the API's JSON; exit 1 on parse error or `-check` problems, 2 on usage / read error
+- API: `POST /api/cerxplorer/parse` `{input, format?, binary?, password?}` → `{certs, format, keys, stores, secret, error}`
 
 ## Rules
 - private keys are only compared in memory: never return, store or log them
@@ -29,7 +56,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - UI help: Help button on the page (shared `web/help.js`), text from `Readme` via `GET /api/cerxplorer/help`; the input hint on the page is one line, details live in the README
 - CLI help: `-h` (or `dvool help cerxplorer`) prints `printHelp`: README intro, usage + flags from the flag set, then README sections Input, Output, Command line; `README.md` is embedded (`Readme` in `cli.go`); usage errors print only the usage line and a hint, exit 2
 - CLI `-v` (`printDetails`): after the table, one block per cert with a curated set of fields (`detailFields`: subject, issuer, valid from → to, serial hex, SANs, key usage, ext key usage, SHA-256), picked by label from `CertInfo.Fields`; empty ones skipped; everything else only in `-json`
-- CLI colour: STATUS, CHAIN and key results are green / yellow / red (same meaning as the UI badges; yellow chain = last cert's issuer missing), header bold; only when stdout is a terminal and `NO_COLOR` is unset; never in `-json`; table padding is our own (`printTable`) so colour codes do not break alignment
+- CLI colour: STATUS, CHAIN and key results are green / yellow / red (same meaning as the UI badges), header bold; only when stdout is a terminal and `NO_COLOR` is unset; never in `-json`; table padding is our own (`printTable`) so colour codes do not break alignment
 - `detailFields` picks fields by their label in `describe.go`: renaming a label there means updating it here (the `-v` test catches it)
 - behaviour change → update the brief README sections (they are the `-h` text); new flag → add it to `usageLine`, the README "Command line" section and `TestReadmeMentionsFlags`
 - new parse behaviour goes into `Parse`, never into the handler or the CLI, so both stay the same
