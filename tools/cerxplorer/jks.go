@@ -226,9 +226,11 @@ func openJKS(name string, data []byte, password string) (*store, StoreInfo) {
 		info.Status, info.Result = "error", "Could not read: "+err.Error()
 		return nil, info
 	}
-	if password != "" && !jksDigestOK(data, password) {
-		info.Status, info.Result = "error", "Wrong password"
-		return nil, info
+	// A wrong password still shows the certificates, which JKS keeps
+	// readable without one: only the keys and the integrity need it.
+	wrong := password != "" && !jksDigestOK(data, password)
+	if wrong {
+		password = ""
 	}
 
 	st := &store{}
@@ -252,6 +254,14 @@ func openJKS(name string, data []byte, password string) (*store, StoreInfo) {
 	}
 
 	info.Status, info.Result = "ok", "JKS "+st.summary()
+	if wrong {
+		unchecked := "integrity"
+		if len(st.chains) > 0 {
+			unchecked = "private keys and integrity"
+		}
+		info.Status, info.Result = "error", "Wrong password — "+info.Result+"; "+unchecked+" not checked"
+		return st, info
+	}
 	if password == "" {
 		need := "check its integrity"
 		if locked > 0 {

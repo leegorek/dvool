@@ -186,7 +186,8 @@ needing one, which is not a `-check` problem; a wrong password is.
 trusted certificates. The certificates are stored unencrypted, so they show
 even without the password; the password checks the file's integrity and
 unlocks the private keys (the key password must be the store password).
-Without it the store is yellow, like a `.p12` that needs a password.
+Without it the store is yellow, like a `.p12` that needs a password; with a
+wrong one it is red, but its certificates still show.
 
 When a Secret has both PEM entries and keystores, they are compared, since
 some clients use one and some the other (a Java app the keystore, a sidecar

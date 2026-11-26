@@ -132,7 +132,8 @@ func TestOpenJKS(t *testing.T) {
 		{"unicode password", testJKS(t, c, 2, "pässwörd", "pässwörd"), "pässwörd", "ok", full, 1},
 		{"no password", testJKS(t, c, 2, "demo", "demo"), "", "warn",
 			"JKS keystore: 2 certificates, 1 trusted certificate — password needed to read 1 private key and check its integrity", 0},
-		{"wrong password", testJKS(t, c, 2, "demo", "demo"), "nope", "error", "Wrong password", 0},
+		{"wrong password: certificates still listed", testJKS(t, c, 2, "demo", "demo"), "nope", "error",
+			"Wrong password — JKS keystore: 2 certificates, 1 trusted certificate; private keys and integrity not checked", 0},
 		{"other key password", testJKS(t, c, 2, "demo", "other"), "demo", "error", `Key "www": wrong password for the private key`, 0},
 		{"truncated", testJKS(t, c, 2, "demo", "demo")[:60], "demo", "error", "Could not read: JKS file is truncated", 0},
 	}
@@ -141,6 +142,9 @@ func TestOpenJKS(t *testing.T) {
 			st, info := openStore("keystore.jks", tt.data, tt.password)
 			if info.Status != tt.wantStatus || info.Result != tt.wantResult {
 				t.Errorf("got %+v, want %q, %q", info, tt.wantStatus, tt.wantResult)
+			}
+			if tt.wantStatus == "error" && strings.HasPrefix(tt.wantResult, "Wrong password") && (st == nil || len(st.chains) != 1) {
+				t.Errorf("wrong password: store %+v, want its certificates", st)
 			}
 			if st != nil && len(st.keys) != tt.wantKeys {
 				t.Errorf("got %d keys, want %d", len(st.keys), tt.wantKeys)
