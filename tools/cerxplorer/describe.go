@@ -52,6 +52,10 @@ func Describe(certs []*x509.Certificate) []CertInfo {
 	return DescribeChains([][]*x509.Certificate{certs})
 }
 
+// maxIssuerCandidates caps the signature checks when looking for a
+// chain's issuer in the other chains.
+const maxIssuerCandidates = 8
+
 // DescribeChains is Describe for several independent chains, e.g. a Secret's
 // tls.crt + ca.crt and its keystore: certificates are numbered across all of
 // them, but each is linked only to the next one in its own chain.
@@ -77,11 +81,17 @@ func DescribeChains(chains [][]*x509.Certificate) []CertInfo {
 		if info.LinkOK {
 			continue
 		}
+		tried := 0
 		for j, issuer := range all {
 			// Names first: a signature check is slow, and an issuer must
 			// carry the certificate's issuer name (as Go's own Verify does).
 			if j == last || !bytes.Equal(all[last].RawIssuer, issuer.RawSubject) {
 				continue
+			}
+			// Real inputs have one or two certificates of a name; many
+			// (a crafted store) would make this quadratic.
+			if tried++; tried > maxIssuerCandidates {
+				break
 			}
 			if all[last].CheckSignatureFrom(issuer) == nil {
 				info.Link = fmt.Sprintf("Signed by #%d", j+1)

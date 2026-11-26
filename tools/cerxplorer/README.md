@@ -251,7 +251,11 @@ yet valid.
 - A PKCS#12 file that asks for more than 1 000 000 key derivation
   iterations (real files use 2048 to a few hundred thousand) is not opened,
   so a crafted file cannot keep the tool busy for hours. Only the readable
-  parts are checked; settings inside already encrypted data are not.
+  parts can be checked; for settings inside encrypted data, opening the
+  keystores of one input stops after 5 seconds ("Not opened: gave up …"),
+  and one keystore is opened at a time.
+- A Secret's first 16 keystore entries are opened; more are listed as
+  not opened.
 - JCEKS keystores (`.jceks`) are not read; convert them to PKCS#12 with
   `keytool -importkeystore`. In a `.jks`, every private key must use the
   store password.

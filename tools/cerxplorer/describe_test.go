@@ -345,3 +345,39 @@ func TestDescribeRootBundle(t *testing.T) {
 		t.Errorf("root before leaf: %q (%s)", got[0].Link, got[0].LinkStatus)
 	}
 }
+
+// Many chains whose certificates all share one name but do not sign each
+// other (a crafted store) must stay fast: at most maxIssuerCandidates
+// signature checks per certificate.
+func TestDescribeChainsSameNameFast(t *testing.T) {
+	var chains [][]*x509.Certificate
+	for i := range 600 {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		outside, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tmpl := &x509.Certificate{
+			SerialNumber: big.NewInt(int64(i + 1)), Subject: pkix.Name{CommonName: "X"},
+			NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+			IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+		}
+		der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &key.PublicKey, outside)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chains = append(chains, []*x509.Certificate{c})
+	}
+	start := time.Now()
+	DescribeChains(chains)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("600 same-name chains took %v", d)
+	}
+}

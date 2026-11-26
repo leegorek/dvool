@@ -7,8 +7,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"software.sslmate.com/src/go-pkcs12"
 )
@@ -262,5 +265,43 @@ func TestIterationCapBeforeDecoding(t *testing.T) {
 	_, info := openStore("ks.p12", patched, "demo")
 	if info.Status != "error" || !strings.Contains(info.Result, "32767 key derivation iterations") {
 		t.Errorf("patched: %+v", info)
+	}
+}
+
+// A decoding past its deadline gives up with errBudget, and holds the one
+// decoding slot until it is really done, so later ones wait for it.
+func TestDecodeWithin(t *testing.T) {
+	release := make(chan struct{})
+	slow := func() (*store, error) { <-release; return &store{}, nil }
+
+	if _, err := decodeWithin(time.Now().Add(50*time.Millisecond), slow); !errors.Is(err, errBudget) {
+		t.Fatalf("slow decode: err %v, want errBudget", err)
+	}
+	quick := func() (*store, error) { return &store{}, nil }
+	if _, err := decodeWithin(time.Now().Add(50*time.Millisecond), quick); !errors.Is(err, errBudget) {
+		t.Errorf("slot still busy: err %v, want errBudget", err)
+	}
+	close(release) // the slow decode finishes and frees the slot
+	if st, err := decodeWithin(time.Now().Add(time.Second), quick); err != nil || st == nil {
+		t.Errorf("after the slow one: %v, %v", st, err)
+	}
+}
+
+// Only the first maxSecretStores keystores of a Secret are opened.
+func TestSecretStoreCap(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("data:\n")
+	for i := range maxSecretStores + 2 {
+		fmt.Fprintf(&b, "  k%02d.p12: QUJDRA==\n", i)
+	}
+	res := Parse(Request{Input: b.String()})
+	if len(res.Stores) != maxSecretStores+2 {
+		t.Fatalf("%d stores", len(res.Stores))
+	}
+	if st := res.Stores[maxSecretStores-1]; st.Status != "error" { // junk, but opened
+		t.Errorf("store %d: %+v", maxSecretStores, st)
+	}
+	if st := res.Stores[maxSecretStores]; st.Status != "warn" || !strings.HasPrefix(st.Result, "Not opened: only the first 16") {
+		t.Errorf("store %d: %+v", maxSecretStores+1, st)
 	}
 }

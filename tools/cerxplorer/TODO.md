@@ -4,9 +4,6 @@ Open work only: what the tool does is in `AGENTS.md` "Current State", the
 history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- DoS: the PBE iteration cap misses bags inside encrypted data (a 307-byte .p12 without MAC can ask for 2^31 PBKDF2 iterations inside; go-pkcs12 has no cap): check inner parameters before go-pkcs12 runs, or a time budget
-- DoS: the iteration cap is per keystore; a Secret can hold thousands of `.p12` entries: cap entries and/or total iterations per input
-- DoS: `DescribeChains` is quadratic when all certs share one name (JKS truststore of 1000 same-name CAs: 1 min 45 s): limit signature checks per cert
 - CLI `clean` lets Unicode format characters (U+202E, U+2066, U+200B) through: they can reorder terminal text; also replace `unicode.Cf`
 
 ## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)

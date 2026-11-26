@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+	"time"
 
 	"software.sslmate.com/src/go-pkcs12"
 )
@@ -36,6 +37,12 @@ type store struct {
 // is tried as given, then empty. It is only used here and never ends up in
 // the result or an error.
 func openStore(name string, data []byte, password string) (*store, StoreInfo) {
+	return openStoreUntil(name, data, password, time.Now().Add(storeBudget))
+}
+
+// openStoreUntil is openStore with a deadline for the PKCS#12 decoding,
+// shared by all keystores of one input (see decodeWithin).
+func openStoreUntil(name string, data []byte, password string, deadline time.Time) (*store, StoreInfo) {
 	if isJKS(data) {
 		return openJKS(name, data, password)
 	}
@@ -55,7 +62,11 @@ func openStore(name string, data []byte, password string) (*store, StoreInfo) {
 
 	var firstErr error
 	for _, pw := range passwords {
-		st, err := decodeStore(data, pw)
+		st, err := decodeWithin(deadline, func() (*store, error) { return decodeStore(data, pw) })
+		if errors.Is(err, errBudget) {
+			info.Status, info.Result = "error", "Not opened: "+err.Error()
+			return nil, info
+		}
 		if err == nil {
 			info.Status, info.Result = "ok", st.summary()
 			return st, info
@@ -202,6 +213,48 @@ func storeKind(b []byte) string {
 		return "JCEKS"
 	}
 	return ""
+}
+
+// storeBudget is how long the keystores of one input may take to open. A
+// PKCS#12 file can ask for any number of key derivation iterations inside
+// its encrypted parts, which checkIterations cannot see and go-pkcs12 does
+// not cap; normal files open in milliseconds.
+var storeBudget = 5 * time.Second
+
+// decodeSlot lets one PKCS#12 decoding run at a time in the whole process.
+// Go cannot stop key derivation that is under way, so a decoding past its
+// deadline keeps running in the background until it is done; with one slot,
+// that costs at most one CPU core however many such files come in.
+var decodeSlot = make(chan struct{}, 1)
+
+var errBudget = errors.New("gave up after a few seconds — the file asks for too much key derivation work")
+
+// decodeWithin runs decode in the decoding slot and returns errBudget if
+// the slot is not free or decode does not finish before deadline.
+func decodeWithin(deadline time.Time, decode func() (*store, error)) (*store, error) {
+	timer := time.NewTimer(time.Until(deadline))
+	defer timer.Stop()
+	select {
+	case decodeSlot <- struct{}{}:
+	case <-timer.C:
+		return nil, errBudget
+	}
+	type result struct {
+		st  *store
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		defer func() { <-decodeSlot }()
+		st, err := decode()
+		done <- result{st, err}
+	}()
+	select {
+	case r := <-done:
+		return r.st, r.err
+	case <-timer.C:
+		return nil, errBudget
+	}
 }
 
 // maxPBEIterations caps the key derivation work a PKCS#12 file may ask for.

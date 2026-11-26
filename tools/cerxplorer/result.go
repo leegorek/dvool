@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -163,7 +164,12 @@ func secretResult(s *Secret, password string) Result {
 			pemParts.ca = append(pemParts.ca, cert)
 		}
 	}
-	for _, name := range s.stores {
+	for i, name := range s.stores {
+		if i >= maxSecretStores {
+			c.stores = append(c.stores, StoreInfo{Name: name, Status: "warn",
+				Result: fmt.Sprintf("Not opened: only the first %d keystores of a Secret are opened", maxSecretStores)})
+			continue
+		}
 		data, err := decodeBase64(s.values[name])
 		if err != nil {
 			c.stores = append(c.stores, StoreInfo{Name: name, Status: "error", Result: err.Error()})
@@ -182,6 +188,10 @@ func secretResult(s *Secret, password string) Result {
 	return c.result(res)
 }
 
+// maxSecretStores caps the keystores opened from one Secret: real ones
+// hold a keystore and a truststore, and each one can cost key derivation.
+const maxSecretStores = 16
+
 // collected gathers certificates, as separate chains, and keys from several
 // sources, so they are described and checked together.
 type collected struct {
@@ -190,6 +200,8 @@ type collected struct {
 	keyPEM  string   // PEM text with private keys (a Secret's tls.key)
 	keys    []sourcedKey
 	stores  []StoreInfo
+	// deadline for opening keystores, set by the first addStore
+	deadline time.Time
 }
 
 type sourcedKey struct {
@@ -201,7 +213,10 @@ type sourcedKey struct {
 // source (empty for a file on its own). It returns the store, nil if it did
 // not open.
 func (c *collected) addStore(name, source string, data []byte, password string) *store {
-	st, info := openStore(name, data, password)
+	if c.deadline.IsZero() { // one budget for all keystores of the input
+		c.deadline = time.Now().Add(storeBudget)
+	}
+	st, info := openStoreUntil(name, data, password, c.deadline)
 	c.stores = append(c.stores, info)
 	if st == nil {
 		return nil
