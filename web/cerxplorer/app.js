@@ -143,7 +143,7 @@ async function parse(input) {
       body: JSON.stringify({ input, binary: input === binaryText, password: password.value || undefined }),
     });
     const isJSON = (res.headers.get("Content-Type") || "").startsWith("application/json");
-    const body = isJSON ? await res.json() : (await res.text()).trim();
+    const body = isJSON ? JSON.parse(await res.text(), visibleText) : (await res.text()).trim();
     if (mine !== seq) return;
     busy(false);
     // The API always answers JSON; anything else is the server refusing the
@@ -445,6 +445,15 @@ function copyButton(pre) {
     setTimeout(() => (label.textContent = "Copy"), 1500);
   });
   return btn;
+}
+
+// visibleText (a JSON.parse reviver) replaces invisible format characters in
+// every string of the reply with "?", as the CLI's clean does: a bidi
+// override (U+202E) in a certificate name would otherwise reorder the text
+// around it ("evil\u202Eexe.doc" shows as "evilcod.exe"), and zero-width
+// characters would hide.
+function visibleText(key, value) {
+  return typeof value === "string" ? value.replace(/\p{Cf}/gu, "?") : value;
 }
 
 // el builds nodes with textContent only — certificate contents are untrusted

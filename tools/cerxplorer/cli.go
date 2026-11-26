@@ -347,10 +347,12 @@ func printDetails(w io.Writer, res Result, color bool) {
 }
 
 // clean makes untrusted certificate text safe for a terminal: control
-// characters (escape sequences, tabs, newlines) become "?".
+// characters (escape sequences, tabs, newlines) and invisible format
+// characters (bidi overrides such as U+202E that reorder the text around
+// them, zero-width spaces) become "?".
 func clean(s string) string {
 	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
+		if unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return '?'
 		}
 		return r

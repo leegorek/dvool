@@ -207,6 +207,13 @@ func TestClean(t *testing.T) {
 	if got := clean("evil\x1b[31m\nname"); got != "evil?[31m?name" {
 		t.Errorf("clean = %q", got)
 	}
+	// A right-to-left override would show "evil\u202Eexe.doc" as "evilcod.exe".
+	if got := clean("evil\u202Eexe.doc\u2066x\u200by"); got != "evil?exe.doc?x?y" {
+		t.Errorf("clean bidi = %q", got)
+	}
+	if got := clean("Zürich Root CA — 東京"); got != "Zürich Root CA — 東京" {
+		t.Errorf("clean must keep ordinary text: %q", got)
+	}
 }
 
 func TestPrintTextColor(t *testing.T) {

@@ -4,7 +4,6 @@ Open work only: what the tool does is in `AGENTS.md` "Current State", the
 history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- CLI `clean` lets Unicode format characters (U+202E, U+2066, U+200B) through: they can reorder terminal text; also replace `unicode.Cf`
 
 ## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
 

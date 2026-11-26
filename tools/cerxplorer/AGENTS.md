@@ -34,8 +34,8 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - behaviour change → update the brief README sections (they are the `-h` text); new flag → add it to `usageLine`, the README "Command line" section and `TestReadmeMentionsFlags`
 - new parse behaviour goes into `Parse`, never into the handler or the CLI, so both stay the same
 - tests sit next to the code (`<file>_test.go`) and build their own certificates; helpers: `newTestChain` / `validChain` (`cli_test.go`), `selfSigned` / `signedBy` (`describe_test.go`), `p7b` / `p7bWith` (`pkcs7_test.go`), `checkErr` (`parse_test.go`); never depend on `demo/cerxplorer/local/` (git-ignored)
-- untrusted input: CLI text output passes certificate data through `clean` (no control characters reach the terminal)
-- untrusted input: the UI renders certificate data with `textContent` only, never `innerHTML`
+- untrusted input: CLI text output passes certificate data through `clean` (no control or invisible format characters, e.g. bidi overrides, reach the terminal)
+- untrusted input: the UI renders certificate data with `textContent` only, never `innerHTML`; every string of the API reply passes `visibleText` (a `JSON.parse` reviver: invisible format characters → "?", like the CLI's `clean`)
 - CSS: status classes `ok` / `warn` / `error` are badge colours; never give a shared page element a bare status class name (the error box is `.error-box`; a global `.error` rule once restyled every red badge)
 - UI layout: check with `dev/uishot.py` (desktop + `--width 390`, light + `--dark`) before handing over; manual browser steps go to `TODO.md` "To test manually"
 - new input type or result → add a sample to `demo/cerxplorer/gen.sh` (output: `demo/cerxplorer/local/`), regenerate, and update `demo/cerxplorer/README.md`
