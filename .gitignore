@@ -12,6 +12,9 @@
 # personal Claude Code settings
 .claude/settings.local.json
 
+# agent worktrees (e.g. the verifier of /review … deep)
+/.claude/worktrees/
+
 # generated demo data (run demo/<tool>/gen.sh)
 /demo/*/local/
 
