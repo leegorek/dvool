@@ -9,8 +9,8 @@ import (
 
 // secretKeys are the PEM Secret data entries cerxplorer decodes, in the
 // order their certificates are listed: tls.crt (leaf + intermediates) first,
-// then ca.crt, so the chain link check runs leaf → … → CA. PKCS#12 entries
-// (*.p12, *.pfx) follow, in input order.
+// then ca.crt, so the chain link check runs leaf → … → CA. Keystore entries
+// (*.p12, *.pfx, *.jks) follow, in input order.
 var secretKeys = []string{"tls.crt", "ca.crt", "tls.key"}
 
 // SecretInfo describes a Kubernetes Secret found in the input.
@@ -28,7 +28,7 @@ type SecretInfo struct {
 type Secret struct {
 	Info   SecretInfo
 	values map[string]string
-	stores []string // PKCS#12 data keys, in input order; values in values
+	stores []string // keystore data keys (.p12, .pfx, .jks), in input order; values in values
 }
 
 var (
@@ -125,7 +125,7 @@ func metadataField(meta, field string) string {
 // Decode decodes the Secret's PEM entries. It returns the certificates
 // (tls.crt first, then ca.crt), the data key each certificate came from, and
 // the decoded tls.key text for the key check (empty if there is none).
-// PKCS#12 entries are opened by secretResult, which has the password.
+// Keystore entries are opened by secretResult, which has the password.
 func (s *Secret) Decode() ([]*x509.Certificate, []string, string, error) {
 	var (
 		certs   []*x509.Certificate

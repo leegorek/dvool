@@ -22,9 +22,9 @@ import (
 //go:embed README.md
 var Readme string
 
-// passwordEnv names the environment variable holding the password for a
-// Secret's .p12 / .pfx entries: kept out of the arguments, so it does not
-// show up in shell history or process lists.
+// passwordEnv names the environment variable holding the password for
+// keystores (.p12, .pfx, .jks), alone or in a Secret: kept out of the
+// arguments, so it does not show up in shell history or process lists.
 const passwordEnv = "CERXPLORER_PASSWORD"
 
 // usageLine is the one-line synopsis shown in the help and on usage errors.

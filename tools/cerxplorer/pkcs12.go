@@ -14,16 +14,16 @@ import (
 	"software.sslmate.com/src/go-pkcs12"
 )
 
-// StoreInfo describes one PKCS#12 file (alone, or a Secret entry such as
-// keystore.p12) and whether it could be opened. It never holds the password
+// StoreInfo describes one keystore file, PKCS#12 or JKS (alone, or a Secret
+// entry such as keystore.p12) and whether it could be opened. It never holds the password
 // or the key.
 type StoreInfo struct {
-	Name   string `json:"name"`   // Secret data key, e.g. "truststore.p12", or "PKCS#12" for a file on its own
+	Name   string `json:"name"`   // Secret data key, e.g. "truststore.p12", or "PKCS#12" / "JKS" for a file on its own
 	Status string `json:"status"` // "ok", "warn" (password needed) or "error"
 	Result string `json:"result"` // human-readable outcome
 }
 
-// store is the opened content of a PKCS#12 file.
+// store is the opened content of a keystore file (PKCS#12 or JKS).
 type store struct {
 	chains  [][]*x509.Certificate // per private key: its certificate and chain
 	trusted []*x509.Certificate   // a truststore's trust anchors, each on its own
@@ -66,6 +66,9 @@ func openStore(name string, data []byte, password string) (*store, StoreInfo) {
 	}
 
 	switch {
+	case firstErr != nil && !isPKCS12(data):
+		// Go's asn1 error ("tags don't match …") says nothing to a user.
+		info.Status, info.Result = "error", "Could not read: not a PKCS#12 or JKS file, or it is damaged"
 	case firstErr != nil:
 		info.Status, info.Result = "error", "Could not read: "+firstErr.Error()
 	case password == "":

@@ -59,9 +59,10 @@ func TestParseBase64Chain(t *testing.T) {
 		{"quoted, comma-separated list", `"` + std(c.leafDER) + `", "` + std(c.rootDER) + `"`, []string{"leaf.test", "Test Root CA"}, ""},
 		{"plain PEM passes through", chainPEM, []string{"leaf.test", "Test Root CA"}, ""},
 		{"empty", "  \n", nil, "input is empty"},
-		{"not base64", "not*base64", nil, "entry #1: not valid base64"},
+		{"not base64", "not*base64", nil, "not valid base64"},
 		{"second entry bad", std(c.leafDER) + ",%%%", nil, "entry #2: not valid base64"},
-		{"base64 of junk", std([]byte("hello world")), nil, "entry #1: decoded data is not PEM, DER certificates, or a PKCS#7 bundle"},
+		{"base64 of junk", std([]byte("hello world")), nil, "decoded data is not PEM, DER certificates, or a PKCS#7 bundle"},
+		{"second entry junk", std(c.leafDER) + "," + std([]byte("hello world")), nil, "entry #2: decoded data is not PEM"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

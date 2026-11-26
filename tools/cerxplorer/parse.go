@@ -93,15 +93,22 @@ func ParseBase64Chain(in string) ([]*x509.Certificate, error) {
 		return nil, errors.New("no base64 data found")
 	}
 
+	// Errors name the entry only when there are several.
+	entry := func(i int, err error) error {
+		if len(tokens) == 1 {
+			return err
+		}
+		return fmt.Errorf("entry #%d: %w", i+1, err)
+	}
 	var certs []*x509.Certificate
 	for i, tok := range tokens {
 		decoded, err := decodeBase64(tok)
 		if err != nil {
-			return nil, fmt.Errorf("entry #%d: %w", i+1, err)
+			return nil, entry(i, err)
 		}
 		got, err := certsFromBytes(decoded)
 		if err != nil {
-			return nil, fmt.Errorf("entry #%d: %w", i+1, err)
+			return nil, entry(i, err)
 		}
 		certs = append(certs, got...)
 	}
@@ -231,8 +238,11 @@ func certsFromBytes(b []byte) ([]*x509.Certificate, error) {
 	if !errors.Is(err, errNotPKCS7) {
 		return nil, err
 	}
-	return nil, errors.New("decoded data is not PEM, DER certificates, or a PKCS#7 bundle")
+	return nil, errNotCerts
 }
+
+// errNotCerts is certsFromBytes's error for bytes it does not recognise.
+var errNotCerts = errors.New("decoded data is not PEM, DER certificates, or a PKCS#7 bundle")
 
 func looksPEM(s string) bool {
 	return strings.Contains(s, "-----BEGIN")

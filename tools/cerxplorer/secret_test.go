@@ -114,7 +114,7 @@ func TestSecretDecodeErrors(t *testing.T) {
 	}
 
 	res := Parse(Request{Input: "tls.key: " + b64(c.leafKeyPEM)})
-	if !strings.Contains(res.Error, "the Secret has no tls.crt, ca.crt or .p12 / .pfx entry") {
+	if !strings.Contains(res.Error, "the Secret has no tls.crt, ca.crt or keystore (.p12 / .pfx / .jks) entry") {
 		t.Errorf("key only: error = %q", res.Error)
 	}
 }

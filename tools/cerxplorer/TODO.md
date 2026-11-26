@@ -8,3 +8,4 @@ history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 ## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
 
 ## Ideas
+- one password per keystore: Java apps often use different keystore and truststore passwords; today one password opens all stores

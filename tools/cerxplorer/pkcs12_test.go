@@ -61,7 +61,8 @@ func TestOpenStore(t *testing.T) {
 		{"no password given", "", modernKS, "warn", "Password needed"},
 		{"wrong password", "nope", modernKS, "error", "Wrong password"},
 		{"passwordless, password given", "demo", openTS, "ok", "truststore: 1 trusted certificate"},
-		{"not PKCS#12", "demo", []byte("junk"), "error", "Could not read"},
+		{"not PKCS#12", "demo", []byte("junk"), "error", "Could not read: not a PKCS#12 or JKS file, or it is damaged"},
+		{"truncated", "demo", modernKS[:len(modernKS)/2], "error", "Could not read: not a PKCS#12 or JKS file, or it is damaged"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -183,6 +184,16 @@ func TestStandalonePKCS12(t *testing.T) {
 	}
 	if p := ParseBytes(ks, "wrong").Problems(); len(p) != 1 {
 		t.Errorf("wrong password: problems = %v", p)
+	}
+
+	// Cut off, the file is no longer recognised as a keystore: say so, and
+	// do not call it "entry #1" (there is only one).
+	want := "not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the file is damaged"
+	if res := ParseBytes(ks[:len(ks)/2], "demo"); res.Error != want || res.Format != "binary file" {
+		t.Errorf("truncated file: %+v", res)
+	}
+	if res := Parse(Request{Input: base64.StdEncoding.EncodeToString(ks[:len(ks)/2])}); res.Error != want {
+		t.Errorf("truncated, pasted: %+v", res)
 	}
 }
 

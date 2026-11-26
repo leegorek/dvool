@@ -4,6 +4,7 @@ import (
 	"crypto"
 	"crypto/x509"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -67,6 +68,11 @@ func Parse(r Request) Result {
 		certs, err = ParseBase64Chain(input)
 	default:
 		certs, _, err = ParseChain(input)
+	}
+	if err == errNotCerts {
+		// One file or blob that is nothing we know: perhaps a damaged
+		// keystore (a cut-off .p12 is no longer recognised as one).
+		err = errors.New("not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the file is damaged")
 	}
 	if err != nil {
 		return Result{Format: label, Error: err.Error()}
@@ -156,7 +162,7 @@ func secretResult(s *Secret, password string) Result {
 		}
 	}
 	if len(c.chains) == 0 && len(s.stores) == 0 {
-		res.Error = "the Secret has no tls.crt, ca.crt or .p12 / .pfx entry with certificates"
+		res.Error = "the Secret has no tls.crt, ca.crt or keystore (.p12 / .pfx / .jks) entry"
 		return res
 	}
 	return c.result(res)
