@@ -17,6 +17,8 @@ $("drop-hint").prepend(icon("drop", 22));
 $("decode").addEventListener("click", () => parse(chain.value));
 
 $("clear").addEventListener("click", () => {
+  seq++; // a reply still on its way is no longer wanted
+  busy(false);
   chain.value = "";
   password.value = "";
   passwordRow.hidden = true;
@@ -95,30 +97,48 @@ chain.addEventListener("keydown", (e) => {
   }
 });
 
+// seq numbers the requests: only the reply to the latest one is shown, so
+// a slow keystore decode cannot overwrite a newer result.
+let seq = 0;
+
+// busy marks a decode in progress: "Decoding…" in the Detected pill and the
+// old results dimmed. It shows only after a short delay, so quick decodes
+// do not flicker.
+function busy(on) {
+  if (on) showDetected("Decoding…");
+  results.classList.toggle("stale", on);
+}
+
 // parse sends the input without a format, so the backend autodetects it.
 async function parse(input) {
+  const mine = ++seq;
+  busy(false);
   if (!input.trim()) {
     showError("Nothing to decode — paste a certificate chain first.");
     showDetected("");
     render([]);
     return;
   }
+  const slow = setTimeout(() => mine === seq && busy(true), 300);
   try {
     const res = await fetch("/api/cerxplorer/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ input, binary: input === binaryText, password: password.value || undefined }),
     });
+    const isJSON = (res.headers.get("Content-Type") || "").startsWith("application/json");
+    const body = isJSON ? await res.json() : (await res.text()).trim();
+    if (mine !== seq) return;
+    busy(false);
     // The API always answers JSON; anything else is the server refusing the
     // request (e.g. guard.go's plain-text 403), so show its own words.
-    if (!(res.headers.get("Content-Type") || "").startsWith("application/json")) {
-      const text = (await res.text()).trim();
-      showError(`Server answered HTTP ${res.status}` + (text ? ": " + text : ""));
+    if (!isJSON) {
+      showError(`Server answered HTTP ${res.status}` + (body ? ": " + body : ""));
       showDetected("");
       render([]);
       return;
     }
-    const data = await res.json();
+    const data = body;
     showDetected(data.format ? "Detected: " + data.format : "");
     // The password box shows only while the input has keystores (.p12, .pfx,
     // .jks); when it hides, the password is cleared so it is not sent along
@@ -134,8 +154,12 @@ async function parse(input) {
     render(data.certs || [], data.keys || [], data.secret, data.stores || []);
     if (data.stores?.some((s) => s.status === "warn") && !password.value) password.focus();
   } catch (err) {
+    if (mine !== seq) return;
+    busy(false);
     showError("Could not reach the local dvool process: " + err.message);
     render([]);
+  } finally {
+    clearTimeout(slow);
   }
 }
 

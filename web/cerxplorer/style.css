@@ -1,6 +1,7 @@
 /* ---------- results ---------- */
 
 #results:not(:empty) { margin-top: 26px; }
+#results.stale { opacity: 0.45; transition: opacity 0.15s; } /* a decode is running */
 
 h2 {
   font-size: 15px;
