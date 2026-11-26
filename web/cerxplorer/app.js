@@ -109,6 +109,15 @@ async function parse(input) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ input, binary: input === binaryText, password: password.value || undefined }),
     });
+    // The API always answers JSON; anything else is the server refusing the
+    // request (e.g. guard.go's plain-text 403), so show its own words.
+    if (!(res.headers.get("Content-Type") || "").startsWith("application/json")) {
+      const text = (await res.text()).trim();
+      showError(`Server answered HTTP ${res.status}` + (text ? ": " + text : ""));
+      showDetected("");
+      render([]);
+      return;
+    }
     const data = await res.json();
     showDetected(data.format ? "Detected: " + data.format : "");
     // The password box shows only while the input has keystores (.p12, .pfx,
