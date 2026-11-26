@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"fmt"
 	"math/big"
 	"strings"
 	"testing"
@@ -211,5 +212,74 @@ func TestDescribeChainsAcrossChains(t *testing.T) {
 	got = DescribeChains([][]*x509.Certificate{{leafA}, {rootB}})
 	if got[0].LinkStatus != "warn" {
 		t.Errorf("no issuer anywhere: %q (%s)", got[0].Link, got[0].LinkStatus)
+	}
+}
+
+// An issuer in another chain must carry the certificate's issuer name; a
+// matching key alone is not enough (as in Go's own Verify).
+func TestDescribeChainsIssuerName(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := func(subject, issuer string, serial int64) *x509.Certificate {
+		tmpl := &x509.Certificate{
+			SerialNumber: big.NewInt(serial), Subject: pkix.Name{CommonName: subject},
+			NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+			IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+		}
+		parent := &x509.Certificate{Subject: pkix.Name{CommonName: issuer}}
+		der, err := x509.CreateCertificate(rand.Reader, tmpl, parent, &key.PublicKey, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	child := issue("child", "Real CA", 1)
+	other := issue("Other CA", "Other CA", 2) // same key, other name
+	real := issue("Real CA", "Real CA", 3)
+
+	if got := DescribeChains([][]*x509.Certificate{{child}, {other}}); got[0].LinkStatus != "warn" {
+		t.Errorf("issuer with another name: %q (%s)", got[0].Link, got[0].LinkStatus)
+	}
+	if got := DescribeChains([][]*x509.Certificate{{child}, {other}, {real}}); got[0].Link != "Signed by #3" {
+		t.Errorf("issuer with the right name: %q (%s)", got[0].Link, got[0].LinkStatus)
+	}
+}
+
+// Many stores whose certificates have no issuer in the input (e.g. a
+// truststore of intermediates) must not try every pair: that took 20 s for
+// 400 certificates before names were compared first.
+func TestDescribeChainsManyChainsFast(t *testing.T) {
+	var chains [][]*x509.Certificate
+	for i := range 400 {
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tmpl := &x509.Certificate{
+			SerialNumber: big.NewInt(int64(i + 1)), Subject: pkix.Name{CommonName: fmt.Sprintf("intermediate %d", i)},
+			NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+			IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+		}
+		parent := &x509.Certificate{Subject: pkix.Name{CommonName: fmt.Sprintf("absent root %d", i)}}
+		der, err := x509.CreateCertificate(rand.Reader, tmpl, parent, &key.PublicKey, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chains = append(chains, []*x509.Certificate{c})
+	}
+	start := time.Now()
+	DescribeChains(chains)
+	if d := time.Since(start); d > 2*time.Second {
+		t.Errorf("400 chains took %v", d)
 	}
 }

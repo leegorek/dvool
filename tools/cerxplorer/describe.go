@@ -78,7 +78,12 @@ func DescribeChains(chains [][]*x509.Certificate) []CertInfo {
 			continue
 		}
 		for j, issuer := range all {
-			if j != last && all[last].CheckSignatureFrom(issuer) == nil {
+			// Names first: a signature check is slow, and an issuer must
+			// carry the certificate's issuer name (as Go's own Verify does).
+			if j == last || !bytes.Equal(all[last].RawIssuer, issuer.RawSubject) {
+				continue
+			}
+			if all[last].CheckSignatureFrom(issuer) == nil {
 				info.Link = fmt.Sprintf("Signed by #%d", j+1)
 				info.LinkOK, info.LinkStatus = true, "ok"
 				break
