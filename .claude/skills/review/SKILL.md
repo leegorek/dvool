@@ -24,7 +24,7 @@ anything during a review and never commit: the user picks what goes into
    `go test -count=1 ./...` (prefix go commands as `AGENTS.md` says).
 3. **Demo data** (tool scope). Run `demo/<tool>/gen.sh`, then the CLI with
    `-check` on every file in `demo/<tool>/local/` (with the passwords the
-   demo README names). Compare every exit code and notable output with what
+   demo README names), printing the exit codes on one line. Compare every exit code and notable output with what
    `demo/<tool>/README.md` says; a mismatch is a finding.
 4. **Real-world inputs.** Try what users paste from other tools, not only
    the demos: empty, a plain word, truncated or damaged files, indented
@@ -36,7 +36,8 @@ anything during a review and never commit: the user picks what goes into
    tool afterwards; rebuild after any change, the UI is embedded). Run
    `dev/uishot.py` on a few demo inputs: default width and `--width 390`,
    light and `--dark`. Exit status 1 = sideways scroll or JS errors.
-   Screenshots go to `screenshot/`; look at them.
+   Screenshots go to `screenshot/`; open only the ones the exit status
+   or a change calls for.
 6. **Docs agree with the code.** README (brief sections are the built-in
    help), Current State, demo README, root `README.md`: stale wording,
    formats or flags that changed, examples that no longer run (run them).

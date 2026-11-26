@@ -96,6 +96,12 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - UI changes: check the layout with `dev/uishot.py` (desktop and `--width 390`, light and `--dark`; no sideways scroll, no JS errors: exit status 1); screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
 - go commands in the sandbox: prefix with `GOCACHE=${TMPDIR:-/tmp}/gocache` (`TMPDIR` may be unset)
 
+## Working Notes (keep context small)
+- UI checks: read `dev/uishot.py`'s exit status and text line first; open a screenshot only to judge the look, one or two per change, default viewport (`--full` only when the whole page matters)
+- demos: print all `-check` exit codes on one line, not each file's output
+- tests and builds: show the summary lines (`tail`); full output only on failure
+- code: find the spot with `grep -n`, then read only that section
+
 ## Git
 - never commit unless asked
 
