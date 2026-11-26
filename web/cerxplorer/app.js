@@ -58,7 +58,15 @@ let binaryText = null;
 
 async function loadFile(file) {
   if (file.size > MAX_FILE) {
+    // The old results would look like this file's: drop them (and any reply
+    // still on its way). The box keeps its text, so Decode brings them back.
+    seq++;
+    busy(false);
     showError(`${file.name} is too large (${file.size} bytes) — a certificate chain is a few KB.`);
+    showDetected("");
+    passwordRow.hidden = true;
+    password.value = "";
+    render([]);
     return;
   }
   const bytes = new Uint8Array(await file.arrayBuffer());

@@ -4,7 +4,6 @@ Open work only: what the tool does is in `AGENTS.md` "Current State", the
 history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- UI: a file over 4 MiB shows the size error but keeps the previous input's results on screen; clear them
 - "Detected: base64" for empty input (CLI) and for plain words like `junk`; leave the label out when nothing was decoded
 - "…or the file is damaged" also shows for pasted text; say "the input" there
 

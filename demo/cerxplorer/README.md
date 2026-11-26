@@ -64,7 +64,7 @@ In a real browser, after `sh demo/cerxplorer/gen.sh` and a fresh `make run`:
   `keystore.p12`
 - `27-k8s-secret-stale-stores.yaml` with `demo`: both check rows red with the
   reason; "Expired" sits on its row like "Valid"
-- a file over 4 MiB: "too large" message, nothing sent
+- a file over 4 MiB, dropped after a decode: "too large" message, nothing sent, the old results gone
 - light and dark theme, laptop and phone width: text readable, no sideways
   scrolling outside the tables (`dev/uishot.py` pre-checks this)
 
