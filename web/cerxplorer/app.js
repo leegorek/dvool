@@ -70,17 +70,25 @@ async function loadFile(file) {
     return;
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const text = new TextDecoder().decode(bytes);
-  const binary = !isText(text);
+  const text = decodeText(bytes);
+  const binary = text === null;
   chain.value = binary ? toBase64(bytes) : text;
   binaryText = binary ? chain.value : null;
   parse(chain.value);
 }
 
-function isText(s) {
-  return s.includes("-----BEGIN") || /^[\t\n\r\x20-\x7e]*$/.test(s);
+// decodeText returns the file as text, or null for a binary file: text is
+// valid UTF-8 (any language, a leading byte order mark dropped) without
+// control characters other than tab and line breaks — like isText in Go.
+function decodeText(bytes) {
+  let text;
+  try {
+    text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+  return /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/.test(text) ? null : text;
 }
-
 function toBase64(bytes) {
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) {

@@ -147,6 +147,9 @@ func TestIsText(t *testing.T) {
 		{"base64 with newlines", []byte("QUJD\r\nREVG\n"), true},
 		{"DER", c.leafDER, false},
 		{"invalid UTF-8", []byte{0xff, 0xfe}, false},
+		{"UTF-8 text", []byte("# owner: José\ndata:\n"), true},
+		{"byte order mark", []byte("\ufeffdata:\n"), true},
+		{"control byte", []byte("abc\x00def"), false},
 	} {
 		if got := isText(tt.in); got != tt.want {
 			t.Errorf("%s: isText = %v, want %v", tt.name, got, tt.want)
@@ -227,5 +230,17 @@ func TestParseTrustedCertificate(t *testing.T) {
 	certs, err := ParsePEMChain(c.leafPEM + string(block))
 	if err != nil || len(certs) != 2 || certs[1].Subject.CommonName != "Test Root CA" {
 		t.Fatalf("certs %v, err %v", commonNames(certs), err)
+	}
+}
+
+// A Secret with non-ASCII text (a comment, an annotation) and a byte order
+// mark is still read as a Secret, not as a binary file.
+func TestParseBytesUTF8Secret(t *testing.T) {
+	c := validChain(t)
+	yaml := "\ufeff# owner: José Müller\napiVersion: v1\ndata:\n  tls.crt: " +
+		base64.StdEncoding.EncodeToString([]byte(c.leafPEM)) + "\nkind: Secret\n"
+	res := ParseBytes([]byte(yaml), "")
+	if res.Secret == nil || res.Error != "" || len(res.Certs) != 1 {
+		t.Errorf("format %q, error %q, %d certs", res.Format, res.Error, len(res.Certs))
 	}
 }

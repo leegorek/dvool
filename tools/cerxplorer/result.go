@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -95,7 +96,9 @@ func Parse(r Request) Result {
 // .p12, .jks), with the format autodetected. password opens keystores.
 func ParseBytes(data []byte, password string) Result {
 	if isText(data) {
-		return Parse(Request{Input: string(data), Password: password})
+		// Editors on Windows may start a UTF-8 file with a byte order mark.
+		text := strings.TrimPrefix(string(data), "\ufeff")
+		return Parse(Request{Input: text, Password: password})
 	}
 	return Parse(Request{Input: base64.StdEncoding.EncodeToString(data), Binary: true, Password: password})
 }
@@ -247,17 +250,16 @@ func (c *collected) result(res Result) Result {
 	return res
 }
 
-// isText reports whether file contents can be parsed as they are: PEM, or
-// plain printable text. Anything else is treated as a binary file.
+// isText reports whether file contents can be parsed as they are: valid
+// UTF-8 without control characters other than tab and line breaks. Text may
+// hold any language (a Secret's comment "# owner: José"); anything else is
+// treated as a binary file.
 func isText(data []byte) bool {
 	if !utf8.Valid(data) {
 		return false
 	}
-	if looksPEM(string(data)) {
-		return true
-	}
-	for _, b := range data {
-		if b != '\t' && b != '\n' && b != '\r' && (b < 0x20 || b > 0x7e) {
+	for _, r := range string(data) {
+		if unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r' {
 			return false
 		}
 	}
