@@ -37,6 +37,8 @@ web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored)
 dev/uishot.py        headless Chromium screenshot of a tool page with given input (layout checks)
 docs/                README images (`docs/<name>.png`, made with `dev/uishot.py` from demo data)
+.claude/skills/review/   `/review [tool] [deep]`: state review of dvool or one tool → numbered findings for TODO.md
+.claude/agents/verifier.md  security + bug check (secrets, untrusted input, fuzzing, UI, guard); run by `/review … deep`
 API routes           /api/<name>/...
 ```
 
@@ -72,6 +74,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 
 ## Feature Workflow
 - ideas go to a backlog: tool feature → `tools/<name>/TODO.md`; dvool-level → `TODO.md`
+- reviews: `/review <tool>` (or `/review` for the shell); add `deep` for the `verifier` agent (security and bugs, in a worktree); findings go to the backlog only when the user says so
 - a backlog holds open work only (Next, To test manually, Ideas); no Done list: "Current State" in `AGENTS.md` says what exists, `git log` says what changed
 - one backlog item per request; implement, pass Definition of Done, update "Current State" (written as what is, not what changed), then remove the item in the feature's commit
 - after a feature: update the tool's "Current State" in its `AGENTS.md`, its `README.md`, and demo data if behaviour changed
