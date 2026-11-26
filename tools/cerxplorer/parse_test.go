@@ -112,6 +112,24 @@ func TestParseFormats(t *testing.T) {
 	if res := Parse(Request{Input: b64, Format: "base64"}); res.Error != "" || len(res.Certs) != 1 {
 		t.Errorf(`format "base64": %+v`, res)
 	}
+
+	// Nothing recognised: no "Detected" label, just the error. A binary file
+	// or a list of entries keeps its label, which still says something.
+	for _, tt := range []struct {
+		name, input string
+		binary      bool
+		wantFormat  string
+	}{
+		{"empty", "", false, ""},
+		{"a word", "junk", false, ""},
+		{"base64 of junk", base64.StdEncoding.EncodeToString([]byte("hello world")), false, ""},
+		{"binary junk", base64.StdEncoding.EncodeToString([]byte{0, 1, 2, 3}), true, "binary file"},
+		{"list", "junk,more", false, "base64 list (2 entries)"},
+	} {
+		if res := Parse(Request{Input: tt.input, Binary: tt.binary}); res.Error == "" || res.Format != tt.wantFormat {
+			t.Errorf("%s: format %q, error %q; want format %q and an error", tt.name, res.Format, res.Error, tt.wantFormat)
+		}
+	}
 	res := Parse(Request{Input: base64.StdEncoding.EncodeToString(c.leafDER), Binary: true})
 	if res.Format != "binary file → DER" {
 		t.Errorf("binary label = %q", res.Format)

@@ -4,7 +4,6 @@ import (
 	"crypto"
 	"crypto/x509"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -72,9 +71,18 @@ func Parse(r Request) Result {
 	if err == errNotCerts {
 		// One file or blob that is nothing we know: perhaps a damaged
 		// keystore (a cut-off .p12 is no longer recognised as one).
-		err = errors.New("not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the file is damaged")
+		what := "input" // pasted text
+		if binary {
+			what = "file"
+		}
+		err = fmt.Errorf("not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the %s is damaged", what)
 	}
 	if err != nil {
+		if label == "base64" {
+			// Nothing inside was recognised (empty input, a word like
+			// "junk"): "Detected: base64" would only mislead.
+			label = ""
+		}
 		return Result{Format: label, Error: err.Error()}
 	}
 	return Result{Certs: Describe(certs), Format: label, Keys: CheckKeys(input, certs)}

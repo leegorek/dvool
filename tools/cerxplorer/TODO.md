@@ -4,8 +4,6 @@ Open work only: what the tool does is in `AGENTS.md` "Current State", the
 history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- "Detected: base64" for empty input (CLI) and for plain words like `junk`; leave the label out when nothing was decoded
-- "…or the file is damaged" also shows for pasted text; say "the input" there
 
 ## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
 

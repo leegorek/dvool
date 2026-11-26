@@ -192,6 +192,8 @@ func TestStandalonePKCS12(t *testing.T) {
 	if res := ParseBytes(ks[:len(ks)/2], "demo"); res.Error != want || res.Format != "binary file" {
 		t.Errorf("truncated file: %+v", res)
 	}
+	// Pasted text is "the input", not a file.
+	want = "not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the input is damaged"
 	if res := Parse(Request{Input: base64.StdEncoding.EncodeToString(ks[:len(ks)/2])}); res.Error != want {
 		t.Errorf("truncated, pasted: %+v", res)
 	}
