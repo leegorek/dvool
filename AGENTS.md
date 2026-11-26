@@ -36,6 +36,7 @@ web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored)
 dev/uishot.py        headless Chromium screenshot of a tool page with given input (layout checks)
+docs/                README images (`docs/<name>.png`, made with `dev/uishot.py` from demo data)
 API routes           /api/<name>/...
 ```
 

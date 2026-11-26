@@ -1,63 +1,107 @@
 # dvool — devops tools
 
-A local, web-based tool set for DevOps work. Each tool has its own tab in the
-UI; the home page lists them all.
-
-It is a single static Go binary with the UI embedded in it. On start it listens
-on a loopback port and opens your browser. All data is processed locally in
-that process.
+A small set of DevOps tools that runs on your own machine: one static Go
+binary with a web UI built in. Start it, and it opens the UI in your browser;
+every tool also works from the command line. Your data never leaves the
+process — nothing is uploaded, nothing calls home.
 
 ## Tools
 
-| Tool | Description |
-| --- | --- |
-| [cerxplorer](tools/cerxplorer/README.md) | Decode X.509 certificate chains (PEM, base64, PKCS#7) and check how they link. |
+### cerxplorer — certificate explorer
 
-## Running
+Paste, open or drop what you have; the format is detected for you.
+
+![cerxplorer showing a Kubernetes Secret: keystores match tls.crt and ca.crt, keys match, chain links checked](docs/cerxplorer.png)
+
+- **Reads** PEM and base64 chains, DER certificates, PKCS#7 bundles
+  (`.p7b`), keystores and truststores (PKCS#12 `.p12` / `.pfx`, Java
+  `.jks`), and Kubernetes Secrets (`kubectl get secret -o yaml|json`, or
+  just their data lines)
+- **Checks** each certificate's expiry, whether every certificate is really
+  signed by the next one (wrong order, missing intermediate, issuer that is
+  not a CA), and which certificate a private key belongs to
+- **Compares** a Secret's keystores with its PEM entries: does
+  `keystore.p12` hold the same certificate and key as `tls.crt` /
+  `tls.key`, and the truststore the same CAs as `ca.crt`
+- **Shows** every field of every certificate: names, SANs, serial, key
+  usage, fingerprints, PEM
+- `-check` on the command line exits 1 when something is wrong, for scripts
+  and CI
+
+Full description: [tools/cerxplorer/README.md](tools/cerxplorer/README.md).
+
+## Getting started
+
+Needs Go 1.25 or newer to build; the binary itself needs nothing.
 
 ```sh
-go run .          # or: make build && ./dvool
+make build        # or: go build -o dvool .
+./dvool           # serves http://127.0.0.1:8088/ and opens the browser
 ```
-
-Then open <http://127.0.0.1:8088/> (opened automatically unless `-no-browser`).
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `-addr` | `127.0.0.1:8088` | Listen address. Port `0` picks a free one. |
 | `-no-browser` | off | Don't open a browser on start. |
 
+There is no login: keep the default loopback address unless you know who
+can reach the port. Requests from other websites open in the same browser
+are refused (Host check against DNS rebinding, JSON-only API).
+
 ## Command line
 
-Tools can also run without the server: `dvool <tool> [args]`, e.g.
+Each tool runs without the server as `dvool <tool> [args]`:
 
 ```sh
 dvool cerxplorer chain.pem
+kubectl get secret my-tls -o yaml | dvool cerxplorer -check
+CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.jks
 dvool help cerxplorer      # or: dvool cerxplorer -h
 ```
 
-A tool's help page is built from its README, so both say the same.
+A tool's help is built from its README, so the two always agree.
 
-## Building portable binaries
+## Demo data
+
+`demo/cerxplorer/gen.sh` (needs `openssl`; `keytool` for the `.jks`
+samples) writes sample chains, keystores and Secrets — valid, expired,
+misordered, mismatched — to `demo/cerxplorer/local/`. Its
+[README](demo/cerxplorer/README.md) says what each one shows.
+
+## Portable binaries
 
 ```sh
 make cross
 ```
 
-Produces static binaries for Linux and macOS (amd64 and arm64) in `dist/`.
-cgo is switched off (`CGO_ENABLED=0`, also for `make build`), so all four
-cross-compile from any one of those machines, and the resulting file needs
-no runtime or C library installed on the target.
+Static binaries for Linux and macOS (amd64 and arm64) in `dist/`. cgo is
+off for every build (`CGO_ENABLED=0`), so all four cross-compile from any
+machine and run without a C library or runtime on the target.
 
-## Layout
+## Development
+
+```sh
+go test ./...
+```
 
 ```
-main.go              server and tool registry
+main.go              server, tool registry
+guard.go             refuses requests from other websites
 internal/help/       builds a tool's built-in help from its README
-tools/<name>/        Go package per tool (Register(mux), optional Run for the CLI) + README.md
-web/index.html       home page; web/nav.js builds the sidebar
-web/help.js          Help button on a tool page, text from the tool's README
-web/<name>/          a tool's UI
+tools/<name>/        Go package per tool (Register(mux), optional Run for the CLI)
+web/                 UI: home page, sidebar, shared styles and icons
+web/<name>/          a tool's page
+demo/<name>/         generator for sample input
+dev/uishot.py        headless Chromium screenshot of a tool page (layout checks)
+docs/                README images
 ```
 
-To add a tool: create `tools/<name>/` and `web/<name>/`, then add an entry to
-the `tools` registry in `main.go`.
+The only third-party Go module is
+[go-pkcs12](https://github.com/SSLMate/go-pkcs12); the UI is plain
+HTML, CSS and JavaScript with no build step. To add a tool, see "Adding a
+New Tool" in [AGENTS.md](AGENTS.md), which also holds the project
+conventions.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
