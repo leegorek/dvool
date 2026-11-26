@@ -48,6 +48,26 @@ on `05-expired.pem` / `16-k8s-secret-key-mismatch.yaml` to show exit code 1.
 For the `.p12` entries, pass the password in the environment:
 `CERXPLORER_PASSWORD=demo dvool cerxplorer demo/cerxplorer/local/21-k8s-secret-java-stores.yaml`.
 
+## Check after UI changes
+
+In a real browser, after `sh demo/cerxplorer/gen.sh` and a fresh `make run`:
+
+- `22-keystore.p12`: the password box appears with focus, the store is yellow
+  "Password needed"; `demo` + Enter turns it green and shows the chain and
+  key check; a wrong password gives red "Wrong password"
+- `24-keystore.jks` without a password: certificates show at once, the store
+  is yellow; `changeit` + Enter adds the key check
+- the password box hides for `01-valid-chain.pem` and on Clear, and is empty
+  when it comes back
+- `13-k8s-secret.yaml` with `demo`: Secret section with two green check rows
+  and `server.der` under Ignored; Keystores (2); keys from `tls.key` and
+  `keystore.p12`
+- `27-k8s-secret-stale-stores.yaml` with `demo`: both check rows red with the
+  reason; "Expired" sits on its row like "Valid"
+- a file over 4 MiB: "too large" message, nothing sent
+- light and dark theme, laptop and phone width: text readable, no sideways
+  scrolling outside the tables (`dev/uishot.py` pre-checks this)
+
 ## Generating
 
 The sample files are not in git; generate them into `local/` before a demo:
