@@ -33,6 +33,7 @@ Files are generated into `demo/cerxplorer/local/` (see Generating). Open a file,
 | `24-keystore.jks` | Java KeyStore (JKS, password `changeit`): leaf + intermediate and its key. Only made when `keytool` (Java) is installed. |
 | `25-truststore.jks` | JKS truststore (password `changeit`): the root CA. Without the password the certificates still show. Needs `keytool`. |
 | `27-k8s-secret-stale-stores.yaml` | `tls.crt` renewed, stores not (password `demo`): red "holds an older certificate than tls.crt" for `keystore.p12`, red "lacks dvool Demo Root CA from ca.crt" for `truststore.p12`; `-check` fails. |
+| `28-k8s-secret-stringdata.yaml` | Secret written with `stringData`: plain PEM indented in YAML `|` blocks. Read as PEM (no Secret name shown): leaf → intermediate → root, `tls.key` matches #1. |
 | `26-k8s-secret-jks.yaml` | Secret with `keystore.jks` + `truststore.jks` (password `changeit`): certificates show at once, the key check and integrity need the password. Needs `keytool`. |
 
 The badge next to Decode shows what was detected and what was inside, e.g.

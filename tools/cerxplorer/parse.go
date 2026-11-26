@@ -248,6 +248,17 @@ func looksPEM(s string) bool {
 	return strings.Contains(s, "-----BEGIN")
 }
 
+// unindentPEM strips the blanks around every line, so PEM copied out of
+// YAML (a Secret's stringData, a ConfigMap's "|" block, Helm values) still
+// decodes: pem.Decode wants "-----BEGIN" at the start of a line.
+func unindentPEM(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		lines[i] = strings.TrimSpace(l)
+	}
+	return strings.Join(lines, "\n")
+}
+
 // base64Tokens splits the input into individual base64 strings. A bare blob
 // keeps its internal newlines (they are stripped at decode time) so that a
 // wrapped 64-column base64 body still decodes as one unit.

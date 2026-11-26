@@ -185,6 +185,15 @@ cat > "$out/15-k8s-secret-snippet.txt" <<EOF
   tls.key: $(b64 leaf.key)
 EOF
 
+# The same Secret written by hand with stringData: plain PEM, indented in
+# YAML "|" blocks (as in ConfigMaps and Helm values too).
+{
+  printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: handwritten-dvool-demo-tls\n  namespace: dvool-demo\ntype: kubernetes.io/tls\nstringData:\n'
+  printf '  tls.crt: |\n'; sed 's/^/    /' tls.crt
+  printf '  ca.crt: |\n';  sed 's/^/    /' root.pem
+  printf '  tls.key: |\n'; sed 's/^/    /' leaf.key
+} > "$out/28-k8s-secret-stringdata.yaml"
+
 # A self-signed leaf (CA:false), as made for local development: classified
 # as a self-signed end-entity, no missing issuer reported.
 openssl req -x509 -new -key leaf.key -days 90 -sha256 \

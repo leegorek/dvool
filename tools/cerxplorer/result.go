@@ -37,6 +37,9 @@ type Request struct {
 // JKS) or a Kubernetes Secret.
 func Parse(r Request) Result {
 	input, format, binary := r.Input, r.Format, r.Binary
+	if looksPEM(input) && !binary {
+		input = unindentPEM(input)
+	}
 	if format == "" && !binary {
 		if s, ok := ParseSecret(input); ok {
 			return secretResult(s, r.Password)

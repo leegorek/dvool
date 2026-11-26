@@ -13,7 +13,8 @@ anywhere.
 
 The format is detected automatically:
 
-- PEM chain: one or more `CERTIFICATE` blocks, or a `PKCS7` block
+- PEM chain: one or more `CERTIFICATE` blocks, or a `PKCS7` block; may be
+  indented, as in YAML (`stringData`, ConfigMaps, Helm values)
 - base64 of a chain, e.g. the `tls.crt` value of a Kubernetes TLS secret
 - binary files: DER certificate, PKCS#7 bundle (`.p7b`), keystore or
   truststore (PKCS#12 `.p12` / `.pfx`, Java `.jks`)

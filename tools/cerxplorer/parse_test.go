@@ -176,3 +176,21 @@ func wrap(s string, n int) string {
 	b.WriteString(s)
 	return b.String()
 }
+
+// PEM copied out of YAML is indented: a Secret's stringData, a ConfigMap's
+// "|" block, Helm values. Tabs and spaces both.
+func TestParseIndentedPEM(t *testing.T) {
+	c := validChain(t)
+	indent := func(s, by string) string {
+		return by + strings.ReplaceAll(strings.TrimSuffix(s, "\n"), "\n", "\n"+by) + "\n"
+	}
+	stringData := "apiVersion: v1\nkind: Secret\nstringData:\n  tls.crt: |\n" +
+		indent(c.leafPEM+c.rootPEM, "    ") + "  tls.key: |\n" + indent(c.leafKeyPEM, "\t\t")
+	res := Parse(Request{Input: stringData})
+	if res.Error != "" || len(res.Certs) != 2 || res.Certs[0].CommonName != "leaf.test" {
+		t.Fatalf("stringData: %+v", res)
+	}
+	if len(res.Keys) != 1 || res.Keys[0].Status != "ok" {
+		t.Errorf("stringData key: %+v", res.Keys)
+	}
+}
