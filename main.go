@@ -44,7 +44,7 @@ var tools = []Tool{
 	{
 		Name:        "cerxplorer",
 		Slug:        "cerxplorer",
-		Description: "Decode X.509 certificate chains (PEM, base64, PKCS#7) and check how they link.",
+		Description: "Decode certificate chains, keystores and Kubernetes Secrets; check expiry, chain links and which key belongs where.",
 		Icon:        "cert",
 		Register:    cerxplorer.Register,
 		Readme:      cerxplorer.Readme,

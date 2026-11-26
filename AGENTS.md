@@ -65,10 +65,10 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - help: `dvool help` = `dvool -h`; `dvool help <slug>` = `dvool <slug> -h`; a tool's help page is built from its embedded `README.md` by `internal/help` (intro + chosen `## ` sections, rendered as plain text)
 - UI help: `main.go` serves `GET /api/<slug>/help` for every tool with a `Readme` (Markdown: intro + Input, Output, Web UI, and a pointer to `dvool help <slug>` if the tool has `Run`); `web/help.js` adds a Help button on the title row and a panel under the page description, loads the text on first open, remembers open/closed in `localStorage`, and renders the Markdown subset (h2/h3, paragraphs, lists, code blocks, inline code and bold) with text nodes only
 - home page lists tools as cards (with the tool's icon)
-- browser tab icon `web/favicon.svg` (double o)
+- browser tab icon `web/favicon.svg` (double o, accent green)
 - icons in `web/icons.js`: logo (double o), home, per-tool icon via `Tool.Icon`, default `tool`; shared action and status icons (run, clear, folder, drop, copy, chevron, detect, ok, warn, error, clock, link, link-off, key, lock, help)
 - sidebar built by `web/nav.js`: tool links, active highlight, "Running locally" + address; sticky on wide screens, stacks above content on narrow
-- shared styles in `web/style.css` (light + dark via `prefers-color-scheme`)
+- shared styles in `web/style.css` (light + dark via `prefers-color-scheme`); army green accent (`--accent` #556b2f light, #a3b86c dark), olive-tinted greys; status colours (ok green, warn amber, error red) stay apart from the accent
 
 ## Feature Workflow
 - ideas go to a backlog: tool feature → `tools/<name>/TODO.md`; dvool-level → `TODO.md`
