@@ -2,6 +2,7 @@ package cerxplorer
 
 import (
 	"crypto/x509"
+	"encoding/asn1"
 	"encoding/base64"
 	"encoding/pem"
 	"errors"
@@ -45,7 +46,11 @@ func ParsePEMChain(in string) ([]*x509.Certificate, error) {
 
 		switch {
 		case pemCertTypes[b.Type]:
-			cert, err := x509.ParseCertificate(b.Bytes)
+			der := b.Bytes
+			if b.Type == "TRUSTED CERTIFICATE" {
+				der = withoutTrust(der)
+			}
+			cert, err := x509.ParseCertificate(der)
 			if err != nil {
 				return nil, fmt.Errorf("PEM block #%d: %w", block, err)
 			}
@@ -244,6 +249,17 @@ func certsFromBytes(b []byte) ([]*x509.Certificate, error) {
 
 // errNotCerts is certsFromBytes's error for bytes it does not recognise.
 var errNotCerts = errors.New("decoded data is not PEM, DER certificates, or a PKCS#7 bundle")
+
+// withoutTrust returns the certificate of an OpenSSL "TRUSTED CERTIFICATE"
+// (openssl x509 -trustout; Fedora / RHEL ca-bundle.trust.crt): the DER
+// certificate followed by OpenSSL's trust settings, which are ignored.
+func withoutTrust(der []byte) []byte {
+	var cert asn1.RawValue
+	if _, err := asn1.Unmarshal(der, &cert); err != nil {
+		return der // let x509 report what is wrong
+	}
+	return cert.FullBytes
+}
 
 func looksPEM(s string) bool {
 	return strings.Contains(s, "-----BEGIN")

@@ -216,3 +216,16 @@ func TestParseEscapedPEM(t *testing.T) {
 		t.Errorf(`"\/" and "\r\n": %+v`, res)
 	}
 }
+
+// OpenSSL's TRUSTED CERTIFICATE (openssl x509 -trustout, Fedora / RHEL
+// ca-bundle.trust.crt) is the certificate followed by trust settings.
+func TestParseTrustedCertificate(t *testing.T) {
+	c := validChain(t)
+	// Trust settings as openssl writes them: SEQUENCE { SEQUENCE { OID serverAuth } }.
+	trust := []byte{0x30, 0x0c, 0x30, 0x0a, 0x06, 0x08, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01}
+	block := pem.EncodeToMemory(&pem.Block{Type: "TRUSTED CERTIFICATE", Bytes: append(append([]byte{}, c.rootDER...), trust...)})
+	certs, err := ParsePEMChain(c.leafPEM + string(block))
+	if err != nil || len(certs) != 2 || certs[1].Subject.CommonName != "Test Root CA" {
+		t.Fatalf("certs %v, err %v", commonNames(certs), err)
+	}
+}

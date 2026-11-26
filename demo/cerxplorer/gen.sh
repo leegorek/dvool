@@ -163,6 +163,11 @@ secret_yaml rotated-ca-dvool-demo-tls leaf.key rotated-root.pem > "$out/18-k8s-s
 cat rotated-root.pem root.pem > rotation-ca.pem
 secret_yaml rotating-ca-dvool-demo-tls leaf.key rotation-ca.pem > "$out/30-k8s-secret-ca-rotation.yaml"
 
+# OpenSSL's TRUSTED CERTIFICATE (as in Fedora / RHEL ca-bundle.trust.crt):
+# the chain with the root carrying trust settings for TLS servers.
+openssl x509 -in root.pem -trustout -addtrust serverAuth -out trusted-root.pem
+cat leaf.pem int.pem trusted-root.pem > "$out/31-trusted-root.pem"
+
 cat > "$out/14-k8s-secret.json" <<EOF
 {
     "apiVersion": "v1",

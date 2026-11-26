@@ -13,7 +13,8 @@ anywhere.
 
 The format is detected automatically:
 
-- PEM chain: one or more `CERTIFICATE` blocks, or a `PKCS7` block; may be
+- PEM chain: one or more `CERTIFICATE` (or OpenSSL `TRUSTED CERTIFICATE`)
+  blocks, or a `PKCS7` block; may be
   indented, as in YAML (`stringData`, ConfigMaps, Helm values), or inside
   JSON strings with `\n` escapes (Vault, `kubectl -o json`, Terraform)
 - base64 of a chain, e.g. the `tls.crt` value of a Kubernetes TLS secret

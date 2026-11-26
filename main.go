@@ -1,3 +1,8 @@
+// Certificates with a negative serial number break RFC 5280, and Go refuses
+// them by default, but some older roots still in trust bundles (e.g. Fedora's
+// ca-bundle.trust.crt) have one; an inspection tool should still show them.
+//go:debug x509negativeserial=1
+
 package main
 
 import (
