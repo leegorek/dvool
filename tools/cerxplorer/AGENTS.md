@@ -3,7 +3,7 @@
 User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxplorer/`.
 
 ## Current State
-- one input box; format autodetected (`ParseChain`): PEM (indented PEM, e.g. YAML `stringData`, is unindented first: `unindentPEM` in `Parse`; a `stringData` Secret is read as plain PEM, no Secret info), base64 (incl. base64-wrapped PEM, e.g. k8s `tls.crt`), DER, PKCS#7 (`.p7b`, DER or PEM)
+- one input box; format autodetected (`ParseChain`): PEM (`cleanPEM` in `Parse` first: `\n` escapes from JSON output (Vault, `kubectl -o json`, Terraform) unescaped, markers moved onto their own lines, lines unindented for YAML `stringData` / ConfigMaps; a `stringData` Secret is read as plain PEM, no Secret info), base64 (incl. base64-wrapped PEM, e.g. k8s `tls.crt`), DER, PKCS#7 (`.p7b`, DER or PEM)
 - "Detected" badge shows outer format and contents (`DetectFormat`), e.g. `binary file → PKCS#7 bundle`; left out when parsing fails and the label would only be a bare `base64` (empty input, a plain word)
 - unrecognised input: one file or base64 blob → "not a certificate (PEM, DER, PKCS#7) or keystore (PKCS#12, JKS), or the file is damaged" (e.g. a cut-off `.p12`; "the input" for pasted text); "entry #n:" only prefixes errors in a list of several base64 entries
 - files can be opened or dropped (text as-is, binary base64-encoded in the browser, sent with `binary: true`)

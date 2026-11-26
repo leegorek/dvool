@@ -38,7 +38,7 @@ type Request struct {
 func Parse(r Request) Result {
 	input, format, binary := r.Input, r.Format, r.Binary
 	if looksPEM(input) && !binary {
-		input = unindentPEM(input)
+		input = cleanPEM(input)
 	}
 	if format == "" && !binary {
 		if s, ok := ParseSecret(input); ok {

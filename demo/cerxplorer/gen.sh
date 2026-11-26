@@ -194,6 +194,23 @@ EOF
   printf '  tls.key: |\n'; sed 's/^/    /' leaf.key
 } > "$out/28-k8s-secret-stringdata.yaml"
 
+# Vault's PKI answer (vault write -format=json pki/issue/...): PEM inside
+# JSON strings, line breaks written as "\n".
+jsonpem() { awk '{ printf "%s\\n", $0 }' "$1"; }
+cat > "$out/29-vault-pki-issue.json" <<EOF
+{
+  "request_id": "6f1c0d2e-0000-4000-8000-000000000000",
+  "data": {
+    "certificate": "$(jsonpem leaf.pem)",
+    "issuing_ca": "$(jsonpem int.pem)",
+    "ca_chain": ["$(jsonpem int.pem)", "$(jsonpem root.pem)"],
+    "private_key": "$(jsonpem leaf.key)",
+    "private_key_type": "ec",
+    "serial_number": "demo"
+  }
+}
+EOF
+
 # A self-signed leaf (CA:false), as made for local development: classified
 # as a self-signed end-entity, no missing issuer reported.
 openssl req -x509 -new -key leaf.key -days 90 -sha256 \

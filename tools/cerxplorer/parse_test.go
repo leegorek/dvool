@@ -194,3 +194,25 @@ func TestParseIndentedPEM(t *testing.T) {
 		t.Errorf("stringData key: %+v", res.Keys)
 	}
 }
+
+// JSON output carries PEM on one line with "\n" escapes, after a key and
+// inside quotes: vault read -format=json, kubectl -o json, Terraform state.
+func TestParseEscapedPEM(t *testing.T) {
+	c := validChain(t)
+	esc := func(s string) string { return strings.ReplaceAll(s, "\n", `\n`) }
+	vault := `{"data": {"certificate": "` + esc(c.leafPEM) + `", "issuing_ca": "` + esc(c.rootPEM) +
+		`", "private_key": "` + esc(c.leafKeyPEM) + `"}}`
+	res := Parse(Request{Input: vault})
+	if res.Error != "" || len(res.Certs) != 2 || res.Certs[0].CommonName != "leaf.test" || res.Certs[0].LinkStatus != "ok" {
+		t.Fatalf("vault JSON: %+v", res)
+	}
+	if len(res.Keys) != 1 || res.Keys[0].Status != "ok" {
+		t.Errorf("vault JSON key: %+v", res.Keys)
+	}
+
+	// Some writers (PHP) escape "/" too, and Windows ones write "\r\n".
+	php := `{"cert":"` + strings.ReplaceAll(strings.ReplaceAll(c.leafPEM, "/", `\/`), "\n", `\r\n`) + `"}`
+	if res := Parse(Request{Input: php}); res.Error != "" || len(res.Certs) != 1 {
+		t.Errorf(`"\/" and "\r\n": %+v`, res)
+	}
+}

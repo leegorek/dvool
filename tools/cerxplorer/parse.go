@@ -6,6 +6,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -248,16 +249,31 @@ func looksPEM(s string) bool {
 	return strings.Contains(s, "-----BEGIN")
 }
 
-// unindentPEM strips the blanks around every line, so PEM copied out of
-// YAML (a Secret's stringData, a ConfigMap's "|" block, Helm values) still
-// decodes: pem.Decode wants "-----BEGIN" at the start of a line.
-func unindentPEM(s string) string {
+// cleanPEM makes PEM text from other tools readable by pem.Decode, which
+// wants every "-----BEGIN" / "-----END …-----" line on its own:
+//   - JSON output (vault read -format=json, kubectl -o json, Terraform
+//     state) writes line breaks as "\n", and some writers "/" as "\/":
+//     unescaped when a "-----\n" (or "-----\r\n") shows the PEM is
+//     written that way
+//   - markers inside a line (`"cert": "-----BEGIN …`, `…-----",`) get a
+//     line of their own
+//   - blanks around every line are stripped, so PEM copied out of YAML (a
+//     Secret's stringData, a ConfigMap's "|" block, Helm values) decodes
+func cleanPEM(s string) string {
+	if strings.Contains(s, `-----\n`) || strings.Contains(s, `-----\r\n`) {
+		s = strings.NewReplacer(`\r\n`, "\n", `\n`, "\n", `\/`, "/").Replace(s)
+	}
+	s = strings.ReplaceAll(s, "-----BEGIN", "\n-----BEGIN")
+	s = rePEMEnd.ReplaceAllString(s, "$1\n")
 	lines := strings.Split(s, "\n")
 	for i, l := range lines {
 		lines[i] = strings.TrimSpace(l)
 	}
 	return strings.Join(lines, "\n")
 }
+
+// rePEMEnd matches a PEM end marker, e.g. "-----END CERTIFICATE-----".
+var rePEMEnd = regexp.MustCompile(`(-----END [A-Z0-9 ]+-----)`)
 
 // base64Tokens splits the input into individual base64 strings. A bare blob
 // keeps its internal newlines (they are stripped at decode time) so that a
