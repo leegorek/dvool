@@ -32,7 +32,7 @@ Full description: [tools/cerxplorer/README.md](tools/cerxplorer/README.md).
 
 ## Getting started
 
-Needs Go 1.25 or newer to build; the binary itself needs nothing.
+Needs Go 1.26 or newer to build; the binary itself needs nothing.
 
 ```sh
 make build        # or: go build -o dvool .
@@ -96,11 +96,10 @@ dev/uishot.py        headless Chromium screenshot of a tool page (layout checks)
 docs/                README images
 ```
 
-The only third-party Go module is
-[go-pkcs12](https://github.com/SSLMate/go-pkcs12); the UI is plain
-HTML, CSS and JavaScript with no build step. To add a tool, see "Adding a
-New Tool" in [AGENTS.md](AGENTS.md), which also holds the project
-conventions.
+The only third-party Go module is  
+[go-pkcs12](https://github.com/SSLMate/go-pkcs12); the UI is plain  
+HTML, CSS and JavaScript with no build step. To add a tool, see "Adding a  
+New Tool" in [AGENTS.md](AGENTS.md), which also holds the project conventions.
 
 ## License
 
