@@ -40,7 +40,7 @@ type CertInfo struct {
 	KeyInfo    string  `json:"keyInfo"`
 	Link       string  `json:"link"`
 	LinkOK     bool    `json:"linkOk"`
-	LinkStatus string  `json:"linkStatus"` // "ok"; "warn": last of its chain, issuer missing; "error"
+	LinkStatus string  `json:"linkStatus"` // "ok"; "warn": last of its chain with issuer missing, or listed twice in a row; "error"
 	Fields     []Field `json:"fields"`
 	PEM        string  `json:"pem"`
 	Source     string  `json:"source,omitempty"` // Secret data key it came from, e.g. "tls.crt"
@@ -113,6 +113,11 @@ func describeChain(certs []*x509.Certificate, first int) []CertInfo {
 		info.Position = position(c)
 		info.Link, info.LinkOK = chainLink(certs, i, first)
 		switch {
+		case i+1 < len(certs) && bytes.Equal(c.Raw, certs[i+1].Raw):
+			// Listed twice (Vault sends the intermediate as issuing_ca and
+			// again in ca_chain): odd, but no broken chain.
+			info.Link, info.LinkOK = fmt.Sprintf("Same certificate as #%d — listed twice", first+i+2), false
+			info.LinkStatus = "warn"
 		case info.LinkOK:
 			info.LinkStatus = "ok"
 		case i == len(certs)-1: // only a missing issuer breaks the last link

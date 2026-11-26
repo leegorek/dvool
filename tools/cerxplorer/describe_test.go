@@ -283,3 +283,27 @@ func TestDescribeChainsManyChainsFast(t *testing.T) {
 		t.Errorf("400 chains took %v", d)
 	}
 }
+
+// The same certificate twice in a row, as in Vault's issuing_ca + ca_chain:
+// yellow "listed twice", not a broken chain; the second copy links on.
+func TestDescribeDuplicate(t *testing.T) {
+	c := validChain(t)
+	parse := func(der []byte) *x509.Certificate {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cert
+	}
+	leaf, root := parse(c.leafDER), parse(c.rootDER)
+	got := Describe([]*x509.Certificate{leaf, root, root})
+	if got[0].LinkStatus != "ok" || got[2].LinkStatus != "ok" {
+		t.Errorf("links: %q (%s), %q (%s)", got[0].Link, got[0].LinkStatus, got[2].Link, got[2].LinkStatus)
+	}
+	if got[1].Link != "Same certificate as #3 — listed twice" || got[1].LinkStatus != "warn" {
+		t.Errorf("duplicate: %q (%s)", got[1].Link, got[1].LinkStatus)
+	}
+	if p := (Result{Certs: got}).Problems(); len(p) != 0 {
+		t.Errorf("problems = %v, want none", p)
+	}
+}

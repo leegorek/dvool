@@ -79,7 +79,7 @@ On a terminal, validity, chain link and key check are coloured:
 
 - green: fine
 - yellow: needs attention (expires within 30 days, chain stops before the
-  root, encrypted key that cannot be checked, keystore that needs a
+  root, the same certificate listed twice in a row, encrypted key that cannot be checked, keystore that needs a
   password, a Secret's keystore without a `tls.crt` intermediate or
   truststore with an extra CA)
 - red: wrong
