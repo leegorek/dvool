@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"dvool/internal/help"
+	"github.com/leegorek/dvool/internal/help"
 )
 
 // testChain is a throwaway root + leaf, with the leaf's private key.

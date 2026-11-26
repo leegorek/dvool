@@ -30,9 +30,22 @@ Paste, open or drop what you have; the format is detected for you.
 
 Full description: [tools/cerxplorer/README.md](tools/cerxplorer/README.md).
 
+## Install
+
+Packages and binaries are on the
+[Releases](https://github.com/leegorek/dvool/releases) page:
+
+```sh
+sudo dnf install ./dvool_*_x86_64.rpm     # Fedora, RHEL
+sudo apt install ./dvool_*_amd64.deb      # Debian, Ubuntu
+tar xzf dvool_*_darwin_arm64.tar.gz       # macOS and other Linux: one binary
+```
+
+Or with Go: `go install github.com/leegorek/dvool@latest`.
+
 ## Getting started
 
-Needs Go 1.26 or newer to build; the binary itself needs nothing.
+Building needs Go 1.26 or newer; the binary itself needs nothing.
 
 ```sh
 make build        # or: go build -o dvool .
@@ -43,6 +56,7 @@ make build        # or: go build -o dvool .
 | --- | --- | --- |
 | `-addr` | `127.0.0.1:8088` | Listen address. Port `0` picks a free one. |
 | `-no-browser` | off | Don't open a browser on start. |
+| `-version` | | Print the version and exit. |
 
 There is no login: keep the default loopback address unless you know who
 can reach the port. Requests from other websites open in the same browser

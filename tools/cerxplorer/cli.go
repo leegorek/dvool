@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"dvool/internal/help"
+	"github.com/leegorek/dvool/internal/help"
 )
 
 // Readme is the tool's README.md: the single source of its description. The

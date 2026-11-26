@@ -1,0 +1,66 @@
+# Release build: run by .github/workflows/release.yml when a tag v* is pushed.
+# Local dry run (no publishing): goreleaser release --snapshot --clean
+version: 2
+
+project_name: dvool
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: dvool
+    main: .
+    binary: dvool
+    env:
+      - CGO_ENABLED=0 # static binaries, as in the Makefile
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+
+archives:
+  - id: dvool
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+
+nfpms:
+  - id: dvool
+    package_name: dvool
+    file_name_template: "{{ .ConventionalFileName }}"
+    ids: [dvool]
+    formats: [deb, rpm]
+    vendor: leegorek
+    maintainer: Lukasz A <leegorek@gmail.com>
+    homepage: https://github.com/leegorek/dvool
+    description: |-
+      Local DevOps tools with a web UI, in one static binary.
+      cerxplorer: X.509 certificate chains, keystores (PKCS#12, JKS) and
+      Kubernetes Secrets. All data is processed locally.
+    license: MIT
+    section: utils
+    bindir: /usr/bin
+    contents:
+      - src: LICENSE
+        dst: /usr/share/doc/dvool/LICENSE
+      - src: README.md
+        dst: /usr/share/doc/dvool/README.md
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+
+release:
+  github:
+    owner: leegorek
+    name: dvool

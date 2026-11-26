@@ -18,10 +18,11 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"runtime/debug"
 	"time"
 
-	"dvool/internal/help"
-	"dvool/tools/cerxplorer"
+	"github.com/leegorek/dvool/internal/help"
+	"github.com/leegorek/dvool/tools/cerxplorer"
 )
 
 //go:embed web
@@ -78,8 +79,13 @@ func main() {
 
 	addr := flag.String("addr", "127.0.0.1:8088", "address to listen on (port 0 picks a free one)")
 	noBrowser := flag.Bool("no-browser", false, "do not open a browser window on start")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	flag.Usage = usage
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("dvool", dvoolVersion())
+		return
+	}
 	if flag.NArg() > 0 {
 		fmt.Fprintf(os.Stderr, "dvool: unknown command %q\n", flag.Arg(0))
 		usage()
@@ -130,10 +136,28 @@ func main() {
 	}
 }
 
+// version is set for release builds (-ldflags "-X main.version=v1.2.3",
+// see .goreleaser.yaml).
+var version string
+
+// dvoolVersion is the release version, else the version Go stamps into the
+// build (a `go install …@v1.2.3` version, or a pseudo-version from git such
+// as v0.0.0-20261126…-a6216f7+dirty), else "dev".
+func dvoolVersion() string {
+	if version != "" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return "dev"
+}
+
 // usage prints the server flags and the tools that have a command line.
 func usage() {
 	out := flag.CommandLine.Output()
-	fmt.Fprintln(out, "usage: dvool [flags]              start the web UI")
+	fmt.Fprintln(out, "dvool", dvoolVersion(), "— local DevOps tools")
+	fmt.Fprintln(out, "\nusage: dvool [flags]              start the web UI")
 	fmt.Fprintln(out, "       dvool <tool> [args]        run a tool on the command line")
 	fmt.Fprintln(out, "       dvool help <tool>          what a tool does and how to use it")
 	fmt.Fprintln(out, "\ntools:")

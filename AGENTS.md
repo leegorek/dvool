@@ -7,11 +7,12 @@
 - add doc comments to all exported identifiers
 
 ## Tech Stack
-- backend: Go (module `dvool`), standard library only by default
+- backend: Go (module `github.com/leegorek/dvool`), standard library only by default
 - third-party Go modules (each one asked for): `software.sslmate.com/src/go-pkcs12` (cerxplorer: PKCS#12 in Secrets)
 - frontend: plain HTML/CSS/JS, no framework, no build step
 - UI embedded in the binary via `embed`; ships as one static binary
 - build: Makefile (`run`, `build`, `cross` for linux/darwin amd64/arm64); `CGO_ENABLED=0` and `-trimpath` for all builds, so binaries are static
+- release: GoReleaser in GitHub Actions (`.github/workflows/release.yml`, `.goreleaser.yaml`); a pushed tag `v*` tests, builds and publishes a GitHub Release: `.deb` + `.rpm` (linux amd64/arm64, `/usr/bin/dvool`), `tar.gz` for all four targets, `checksums.txt`; output in `dist/` (git-ignored)
 
 ## Layout
 - each tool has its own backend package and its own sidebar entry in the web UI
@@ -63,6 +64,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - tool registry in `main.go`, served as `GET /api/tools`
 - requests from other websites refused (`localOnly` in `guard.go`: Host check, JSON-only POST)
 - server timeouts: header 10 s, request 30 s, response 60 s, idle 2 min
+- `dvool -version` prints the version (release tag, else Go build info, else `dev`); the first line of `dvool -h` shows it too
 - command line: `dvool <slug> [args]` calls the tool's `Run` (optional registry field) and exits, no server; `dvool` alone starts the web UI
 - help: `dvool help` = `dvool -h`; `dvool help <slug>` = `dvool <slug> -h`; a tool's help page is built from its embedded `README.md` by `internal/help` (intro + chosen `## ` sections, rendered as plain text)
 - UI help: `main.go` serves `GET /api/<slug>/help` for every tool with a `Readme` (Markdown: intro + Input, Output, Web UI, and a pointer to `dvool help <slug>` if the tool has `Run`); `web/help.js` adds a Help button on the title row and a panel under the page description, loads the text on first open, remembers open/closed in `localStorage`, and renders the Markdown subset (h2/h3, paragraphs, lists, code blocks, inline code and bold) with text nodes only
@@ -101,6 +103,11 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - demos: print all `-check` exit codes on one line, not each file's output
 - tests and builds: show the summary lines (`tail`); full output only on failure
 - code: find the spot with `grep -n`, then read only that section
+
+## Release
+- `git tag v0.1.0 && git push origin v0.1.0` (semver; the tag is the version)
+- the version reaches the binary via `-X main.version`; `dvool -version` and `dvool -h` show it; without it the Go build info (pseudo-version) or `dev`
+- package maintainer: `Lukasz A <leegorek@gmail.com>` (public in every package)
 
 ## Git
 - never commit unless asked

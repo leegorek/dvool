@@ -377,7 +377,8 @@ func TestDescribeChainsSameNameFast(t *testing.T) {
 	}
 	start := time.Now()
 	DescribeChains(chains)
-	if d := time.Since(start); d > 2*time.Second {
+	// about 1.5 s on 2 cores (as GitHub runners have); 40 s without the cap
+	if d := time.Since(start); d > 10*time.Second {
 		t.Errorf("600 same-name chains took %v", d)
 	}
 }

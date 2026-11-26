@@ -1,4 +1,4 @@
-module dvool
+module github.com/leegorek/dvool
 
 go 1.26.0
 
