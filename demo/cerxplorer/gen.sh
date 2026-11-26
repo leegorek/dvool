@@ -158,6 +158,10 @@ openssl req -x509 -new -key other-root.key -days 3650 -sha256 \
   -out rotated-root.pem
 secret_yaml wrong-ca-dvool-demo-tls   leaf.key other-root.pem   > "$out/17-k8s-secret-wrong-ca.yaml"
 secret_yaml rotated-ca-dvool-demo-tls leaf.key rotated-root.pem > "$out/18-k8s-secret-rotated-ca.yaml"
+# During a CA rotation ca.crt holds the new root and the old one, new first:
+# both roots stand on their own, the intermediate links to the old one (#4).
+cat rotated-root.pem root.pem > rotation-ca.pem
+secret_yaml rotating-ca-dvool-demo-tls leaf.key rotation-ca.pem > "$out/30-k8s-secret-ca-rotation.yaml"
 
 cat > "$out/14-k8s-secret.json" <<EOF
 {

@@ -215,35 +215,60 @@ func position(c *x509.Certificate) string {
 // first is the overall index of certs[0], for the "#N" in the messages.
 func chainLink(certs []*x509.Certificate, i, first int) (string, bool) {
 	c := certs[i]
+	self := isSelfSigned(c)
+	if i+1 == len(certs) {
+		if self {
+			return selfSignedLink(c), true
+		}
+		return "Issuer is not present in this input — chain is incomplete", false
+	}
 	n := first + i + 2 // number of the next certificate
-	if i+1 < len(certs) {
-		next := certs[i+1]
-		if isSelfSigned(c) {
-			return fmt.Sprintf("Self-signed, but #%d follows it — chain is out of order", n), false
+	next := certs[i+1]
+	nextRoot := isRoot(next)
+	if self {
+		// Roots one after another are a bundle (a CA bundle, a ca.crt with
+		// the old and the new root during a CA rotation): each stands alone.
+		if c.IsCA && nextRoot {
+			return selfSignedLink(c), true
 		}
-		if err := c.CheckSignatureFrom(next); err == nil {
-			return fmt.Sprintf("Signed by #%d", n), true
-		}
-		// The signature can verify while CheckSignatureFrom still fails:
-		// then the next cert holds the key but may not sign certificates.
-		if next.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil {
-			if !next.IsCA {
-				return fmt.Sprintf("Signed by #%d, but #%d is not a CA", n, n), false
-			}
-			return fmt.Sprintf("Signed by #%d, but #%d lacks the certificate signing key usage", n, n), false
-		}
-		if !bytes.Equal(c.RawIssuer, next.RawSubject) {
-			return fmt.Sprintf("Issuer does not match subject of #%d — chain is out of order or incomplete", n), false
-		}
-		return fmt.Sprintf("Signature does not verify against #%d", n), false
+		return fmt.Sprintf("Self-signed, but #%d follows it — chain is out of order", n), false
 	}
-	if isSelfSigned(c) {
-		if c.IsCA {
-			return "Self-signed — chain ends at a root", true
-		}
-		return "Self-signed — no issuer needed", true
+	if c.CheckSignatureFrom(next) == nil {
+		return fmt.Sprintf("Signed by #%d", n), true
 	}
-	return "Issuer is not present in this input — chain is incomplete", false
+	// Before a run of roots, any of them may be the issuer: a rotated
+	// ca.crt lists the old and the new root in either order.
+	for k := i + 2; nextRoot && k < len(certs) && isRoot(certs[k]); k++ {
+		if bytes.Equal(c.RawIssuer, certs[k].RawSubject) && c.CheckSignatureFrom(certs[k]) == nil {
+			return fmt.Sprintf("Signed by #%d", first+k+1), true
+		}
+	}
+	// The signature can verify while CheckSignatureFrom still fails: then
+	// the next cert holds the key but may not sign certificates.
+	if next.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil {
+		if !next.IsCA {
+			return fmt.Sprintf("Signed by #%d, but #%d is not a CA", n, n), false
+		}
+		return fmt.Sprintf("Signed by #%d, but #%d lacks the certificate signing key usage", n, n), false
+	}
+	if !bytes.Equal(c.RawIssuer, next.RawSubject) {
+		return fmt.Sprintf("Issuer does not match subject of #%d — chain is out of order or incomplete", n), false
+	}
+	return fmt.Sprintf("Signature does not verify against #%d", n), false
+}
+
+// isRoot reports whether c is a root: a self-signed CA.
+func isRoot(c *x509.Certificate) bool {
+	return c.IsCA && isSelfSigned(c)
+}
+
+// selfSignedLink is the link text of a self-signed certificate: a root,
+// or a self-signed leaf that needs no issuer.
+func selfSignedLink(c *x509.Certificate) string {
+	if c.IsCA {
+		return "Self-signed — chain ends at a root"
+	}
+	return "Self-signed — no issuer needed"
 }
 
 // isSelfSigned reports whether c is signed by its own key. It checks the

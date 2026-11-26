@@ -307,3 +307,41 @@ func TestDescribeDuplicate(t *testing.T) {
 		t.Errorf("problems = %v, want none", p)
 	}
 }
+
+// Roots one after another are a bundle, not a broken chain, and the cert
+// before them may be signed by any of them (ca.crt with the old and new
+// root during a CA rotation, in either order).
+func TestDescribeRootBundle(t *testing.T) {
+	a, b := validChain(t), validChain(t)
+	parse := func(der []byte) *x509.Certificate {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cert
+	}
+	leaf, root, other := parse(a.leafDER), parse(a.rootDER), parse(b.rootDER) // other: same name, other key
+
+	for _, tt := range []struct {
+		name  string
+		certs []*x509.Certificate
+		want  []string
+	}{
+		{"issuer root first", []*x509.Certificate{leaf, root, other},
+			[]string{"Signed by #2", "Self-signed — chain ends at a root", "Self-signed — chain ends at a root"}},
+		{"issuer root second", []*x509.Certificate{leaf, other, root},
+			[]string{"Signed by #3", "Self-signed — chain ends at a root", "Self-signed — chain ends at a root"}},
+	} {
+		got := Describe(tt.certs)
+		for i, w := range tt.want {
+			if got[i].Link != w || got[i].LinkStatus != "ok" {
+				t.Errorf("%s: #%d = %q (%s), want %q", tt.name, i+1, got[i].Link, got[i].LinkStatus, w)
+			}
+		}
+	}
+
+	// A root followed by a cert that is not a root is still out of order.
+	if got := Describe([]*x509.Certificate{root, leaf}); got[0].LinkStatus != "error" {
+		t.Errorf("root before leaf: %q (%s)", got[0].Link, got[0].LinkStatus)
+	}
+}
