@@ -1,0 +1,18 @@
+{"page": "/cerxplorer/", "steps": [
+  {"file": "demo/cerxplorer/local/01-valid-chain.pem", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".tab.active .tab-name", "text": "www.dvool.demo", "note": "named after the leaf CN"},
+  {"click": "#tab-add"},
+  {"file": "demo/cerxplorer/local/01-valid-chain.pem", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".tab.active .tab-name", "text": "www.dvool.demo (2)", "note": "same CN in another tab"},
+  {"click": "#tab-add"},
+  {"type": "hello", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".panel:not([hidden]) .error-box", "count": 1},
+  {"expect": ".tab.active .tab-name", "text": "tab3", "note": "an error keeps the name"},
+  {"click": "#tab-1"},
+  {"expect": ".tab.active .tab-name", "text": "www.dvool.demo"},
+  {"click": ".panel:not([hidden]) .clear"},
+  {"expect": ".tab.active .tab-name", "text": "tab1", "note": "Clear resets an automatic name"}
+]}

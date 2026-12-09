@@ -1,0 +1,11 @@
+{"page": "/cerxplorer/", "steps": [
+  {"click": "#tab-add"}, {"click": "#tab-add"}, {"click": "#tab-add"}, {"click": "#tab-add"},
+  {"click": "#tab-add"}, {"click": "#tab-add"}, {"click": "#tab-add"}, {"click": "#tab-add"},
+  {"click": "#tab-add"}, {"click": "#tab-add"}, {"click": "#tab-add"},
+  {"expect": ".tab", "count": 12},
+  {"dblclick": ".tab.active .tab-name"},
+  {"type": "payments-gateway.production.eu-west-1.internal.example.com"},
+  {"key": "Enter"},
+  {"expect": ".tab.active .tab-name", "text": "payments-gateway.production.eu-west-1.internal.example.com"},
+  {"screenshot": "tab-bar", "note": "tab bar scrolls sideways, the long name ends in …"}
+]}

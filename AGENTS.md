@@ -36,8 +36,11 @@ web/help.js          Help button + panel on a tool page, from GET /api/<name>/he
 web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored)
+dev/cdp.py           headless Chromium driver (DevTools protocol, stdlib only) for uishot and uitest
 dev/uishot.py        headless Chromium screenshot of a tool page with given input (layout checks)
-dev/uicheck.sh       builds + starts dvool on :8099, runs uishot desktop/phone × light/dark, stops it (runs outside the sandbox: `excludedCommands`)
+dev/uitest.py        runs UI scenarios (JSON steps: click, type, key, expect, screenshot) with real mouse and keys
+tools/<name>/uitest/ the tool's UI scenarios (`*.json`), see `dev/uitest.py`
+dev/uicheck.sh       builds + starts dvool on :8099, runs uishot desktop/phone × light/dark and the tool's scenarios desktop/phone, stops it (runs outside the sandbox: `excludedCommands`; only as a command of its own, nothing chained)
 docs/                README images (`docs/<name>.png`, made with `dev/uishot.py` from demo data)
 .claude/skills/review/   `/review [tool] [deep]`: state review of dvool or one tool → numbered findings for TODO.md
 .claude/agents/verifier.md  security + bug check (secrets, untrusted input, fuzzing, UI, guard); run by `/review … deep`
@@ -96,11 +99,11 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - `go vet ./...` and `go build ./...` pass
 - `go test ./...` passes (parsing code should have tests)
 - docs, "Current State" and demo data updated if behaviour changed
-- UI changes: check the layout with `dev/uicheck.sh NAME [--input FILE]` (runs `dev/uishot.py` desktop and `--width 390`, light and `--dark`; no sideways scroll, no JS errors: exit status 1); screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
+- UI changes: check with `dev/uicheck.sh NAME [--input FILE]` (runs `dev/uishot.py` desktop and `--width 390`, light and `--dark`, and the scenarios in `tools/NAME/uitest/`; no sideways scroll, no JS errors, no failed scenario: exit status 1); a new scriptable UI behaviour gets a scenario; screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
 - go commands in the sandbox: prefix with `GOCACHE=${TMPDIR:-/tmp}/gocache` (`TMPDIR` may be unset)
 
 ## Working Notes (keep context small)
-- UI checks: read `dev/uishot.py`'s exit status and text line first; open a screenshot only to judge the look, one or two per change, default viewport (`--full` only when the whole page matters)
+- UI checks: read `dev/uicheck.sh`'s exit status and PASS / FAIL lines first; open a screenshot only to judge the look, one or two per change, default viewport (`--full` only when the whole page matters)
 - demos: print all `-check` exit codes on one line, not each file's output
 - tests and builds: show the summary lines (`tail`); full output only on failure
 - code: find the spot with `grep -n`, then read only that section

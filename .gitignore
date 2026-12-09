@@ -20,3 +20,6 @@
 
 # screenshots for reviews
 /screenshot/
+
+# Python bytecode (dev/ scripts import dev/cdp.py)
+__pycache__/

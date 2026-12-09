@@ -1,15 +1,17 @@
 #!/bin/sh
-# UI layout check in one command: builds dvool, starts it on 127.0.0.1:8099,
-# runs dev/uishot.py at desktop and phone width (390), light and dark, then
-# stops dvool. Screenshots: screenshot/<name>-{desktop,phone}[-dark].png.
+# UI check in one command: builds dvool, starts it on 127.0.0.1:8099, runs
+# dev/uishot.py at desktop and phone width (390), light and dark, then the
+# tool's scenarios tools/NAME/uitest/*.json with dev/uitest.py (desktop and
+# phone), then stops dvool. Screenshots: screenshot/<name>-{desktop,phone}[-dark].png
+# and screenshot/<scenario>-<shot>-<width>.png.
 #
 # usage: dev/uicheck.sh NAME [uishot args, e.g. --input FILE --password PW]
-# NAME only names the screenshots; the page is uishot.py's default
-# (/cerxplorer/) unless --url is given.
+# NAME is the tool: the page is /NAME/ (unless --url is given).
 #
 # Runs outside the Claude Code sandbox (Chromium needs a Unix socket):
 # `excludedCommands` in .claude/settings.json names this script.
-# Exit status 1 when any run reported errors or sideways scroll.
+# Exit status 1 when any run reported errors or sideways scroll, or a
+# scenario failed.
 set -u
 cd "$(dirname "$0")/.." || exit 2
 [ $# -ge 1 ] || { echo "usage: dev/uicheck.sh NAME [uishot args]" >&2; exit 2; }
@@ -34,7 +36,15 @@ for v in desktop phone desktop-dark phone-dark; do
   case $v in phone*) args="--width 390" ;; esac
   case $v in *dark) args="$args --dark" ;; esac
   # shellcheck disable=SC2086
-  python3 dev/uishot.py "screenshot/$name-$v.png" $args "$@" >"$tmp/out" 2>&1 || status=1
+  python3 dev/uishot.py "screenshot/$name-$v.png" --url "http://127.0.0.1:8099/$name/" $args "$@" >"$tmp/out" 2>&1 || status=1
   echo "$v: $(tail -1 "$tmp/out")"
 done
+
+set -- tools/"$name"/uitest/*.json
+if [ -e "$1" ]; then
+  for w in 1280 390; do
+    echo "scenarios at width $w:"
+    python3 dev/uitest.py --width "$w" "$@" || status=1
+  done
+fi
 exit $status

@@ -1,0 +1,13 @@
+{"page": "/cerxplorer/", "steps": [
+  {"expect": ".tab .tab-name", "texts": ["tab1"], "note": "opens with one tab"},
+  {"expect": ".tab-close", "count": 0, "note": "the last tab has no ×"},
+  {"click": "#tab-add"},
+  {"expect": ".tab .tab-name", "texts": ["tab1", "tab2"]},
+  {"expect": ".tab.active .tab-name", "text": "tab2", "note": "+ switches to the new tab"},
+  {"expect": ".tab-close", "count": 2},
+  {"click": ".tab.active .tab-close"},
+  {"expect": ".tab .tab-name", "texts": ["tab1"]},
+  {"expect": ".tab.active .tab-name", "text": "tab1"},
+  {"click": "#tab-add"},
+  {"expect": ".tab .tab-name", "texts": ["tab1", "tab3"], "note": "a closed tab's number is not reused"}
+]}
