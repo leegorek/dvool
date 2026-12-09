@@ -53,8 +53,16 @@ func Describe(certs []*x509.Certificate) []CertInfo {
 }
 
 // maxIssuerCandidates caps the signature checks when looking for a
-// chain's issuer in the other chains.
-const maxIssuerCandidates = 8
+// chain's issuer in the other chains; maxCrossChecks caps them for all
+// chains of one input together (a crafted truststore holds thousands).
+const (
+	maxIssuerCandidates = 8
+	maxCrossChecks      = 64
+)
+
+// issuerNotSearched is the link text of a chain whose issuer was not looked
+// for in the other chains because maxCrossChecks ran out.
+const issuerNotSearched = "Issuer not looked for in the other chains — too many certificates to compare"
 
 // DescribeChains is Describe for several independent chains, e.g. a Secret's
 // tls.crt + ca.crt and its keystore: certificates are numbered across all of
@@ -71,7 +79,7 @@ func DescribeChains(chains [][]*x509.Certificate) []CertInfo {
 	if len(chains) < 2 {
 		return out
 	}
-	last := -1
+	last, checks := -1, 0
 	for _, chain := range chains {
 		if len(chain) == 0 {
 			continue
@@ -93,6 +101,10 @@ func DescribeChains(chains [][]*x509.Certificate) []CertInfo {
 			if tried++; tried > maxIssuerCandidates {
 				break
 			}
+			if checks++; checks > maxCrossChecks {
+				info.Link = issuerNotSearched
+				break
+			}
 			if all[last].CheckSignatureFrom(issuer) == nil {
 				info.Link = fmt.Sprintf("Signed by #%d", j+1)
 				info.LinkOK, info.LinkStatus = true, "ok"
@@ -109,6 +121,10 @@ func describeChain(certs []*x509.Certificate, first int) []CertInfo {
 	out := make([]CertInfo, 0, len(certs))
 	now := time.Now()
 
+	self := make([]bool, len(certs)) // isSelfSigned once per certificate: a signature check is slow
+	for i, c := range certs {
+		self[i] = isSelfSigned(c)
+	}
 	for i, c := range certs {
 		info := CertInfo{
 			Index:      first + i + 1,
@@ -120,8 +136,8 @@ func describeChain(certs []*x509.Certificate, first int) []CertInfo {
 			PEM:        encodePEM(c),
 		}
 		info.Validity, info.Status = validity(c, now)
-		info.Position = position(c)
-		info.Link, info.LinkOK = chainLink(certs, i, first)
+		info.Position = position(c, self[i])
+		info.Link, info.LinkOK = chainLink(certs, self, i, first)
 		switch {
 		case i+1 < len(certs) && bytes.Equal(c.Raw, certs[i+1].Raw):
 			// Listed twice (Vault sends the intermediate as issuing_ca and
@@ -207,8 +223,9 @@ func fields(c *x509.Certificate, now time.Time) []Field {
 
 // position classifies a certificate by what it is, not by where it sits, so a
 // chain pasted in the wrong order still reports each certificate honestly.
-func position(c *x509.Certificate) string {
-	if isSelfSigned(c) {
+// self is isSelfSigned(c).
+func position(c *x509.Certificate, self bool) string {
+	if self {
 		if c.IsCA {
 			return "Root CA (self-signed)"
 		}
@@ -222,20 +239,20 @@ func position(c *x509.Certificate) string {
 
 // chainLink reports whether this certificate is actually signed by the next
 // one in the input, which is what makes a pasted chain valid or broken.
-// first is the overall index of certs[0], for the "#N" in the messages.
-func chainLink(certs []*x509.Certificate, i, first int) (string, bool) {
+// first is the overall index of certs[0], for the "#N" in the messages;
+// self[k] is isSelfSigned(certs[k]).
+func chainLink(certs []*x509.Certificate, self []bool, i, first int) (string, bool) {
 	c := certs[i]
-	self := isSelfSigned(c)
 	if i+1 == len(certs) {
-		if self {
+		if self[i] {
 			return selfSignedLink(c), true
 		}
 		return "Issuer is not present in this input — chain is incomplete", false
 	}
 	n := first + i + 2 // number of the next certificate
 	next := certs[i+1]
-	nextRoot := isRoot(next)
-	if self {
+	nextRoot := next.IsCA && self[i+1]
+	if self[i] {
 		// Roots one after another are a bundle (a CA bundle, a ca.crt with
 		// the old and the new root during a CA rotation): each stands alone.
 		if c.IsCA && nextRoot {
@@ -243,19 +260,22 @@ func chainLink(certs []*x509.Certificate, i, first int) (string, bool) {
 		}
 		return fmt.Sprintf("Self-signed, but #%d follows it — chain is out of order", n), false
 	}
-	if c.CheckSignatureFrom(next) == nil {
+	// The signature first: on a broken link CheckSignatureFrom would only
+	// repeat it.
+	sigOK := next.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil
+	if sigOK && c.CheckSignatureFrom(next) == nil {
 		return fmt.Sprintf("Signed by #%d", n), true
 	}
 	// Before a run of roots, any of them may be the issuer: a rotated
 	// ca.crt lists the old and the new root in either order.
-	for k := i + 2; nextRoot && k < len(certs) && isRoot(certs[k]); k++ {
+	for k := i + 2; nextRoot && k < len(certs) && certs[k].IsCA && self[k]; k++ {
 		if bytes.Equal(c.RawIssuer, certs[k].RawSubject) && c.CheckSignatureFrom(certs[k]) == nil {
 			return fmt.Sprintf("Signed by #%d", first+k+1), true
 		}
 	}
 	// The signature can verify while CheckSignatureFrom still fails: then
 	// the next cert holds the key but may not sign certificates.
-	if next.CheckSignature(c.SignatureAlgorithm, c.RawTBSCertificate, c.Signature) == nil {
+	if sigOK {
 		if !next.IsCA {
 			return fmt.Sprintf("Signed by #%d, but #%d is not a CA", n, n), false
 		}
@@ -265,11 +285,6 @@ func chainLink(certs []*x509.Certificate, i, first int) (string, bool) {
 		return fmt.Sprintf("Issuer does not match subject of #%d — chain is out of order or incomplete", n), false
 	}
 	return fmt.Sprintf("Signature does not verify against #%d", n), false
-}
-
-// isRoot reports whether c is a root: a self-signed CA.
-func isRoot(c *x509.Certificate) bool {
-	return c.IsCA && isSelfSigned(c)
 }
 
 // selfSignedLink is the link text of a self-signed certificate: a root,

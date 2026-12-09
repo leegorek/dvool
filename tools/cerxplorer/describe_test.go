@@ -2,6 +2,7 @@ package cerxplorer
 
 import (
 	"crypto/ecdsa"
+	"crypto/ed25519"
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
@@ -161,7 +162,11 @@ func TestChainLink(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := chainLink(tt.certs, 0, 0)
+			self := make([]bool, len(tt.certs))
+			for k, c := range tt.certs {
+				self[k] = isSelfSigned(c)
+			}
+			got, ok := chainLink(tt.certs, self, 0, 0)
 			if got != tt.want || ok != tt.wantOK {
 				t.Errorf("chainLink = %q, %v; want %q, %v", got, ok, tt.want, tt.wantOK)
 			}
@@ -380,5 +385,36 @@ func TestDescribeChainsSameNameFast(t *testing.T) {
 	// about 1.5 s on 2 cores (as GitHub runners have); 40 s without the cap
 	if d := time.Since(start); d > 10*time.Second {
 		t.Errorf("600 same-name chains took %v", d)
+	}
+}
+
+// Many chains whose issuer name matches many others (a crafted truststore):
+// the issuer search stops after maxCrossChecks signature checks in all.
+func TestDescribeChainsCrossBudget(t *testing.T) {
+	_, signer, _ := ed25519.GenerateKey(rand.Reader)
+	pub, _, _ := ed25519.GenerateKey(rand.Reader)
+	name := pkix.Name{CommonName: "X"}
+	n := maxCrossChecks/maxIssuerCandidates + 2
+	var chains [][]*x509.Certificate
+	for i := 0; i < n; i++ {
+		tpl := &x509.Certificate{SerialNumber: big.NewInt(int64(i + 1)), Subject: name,
+			NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour),
+			IsCA: true, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign}
+		der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, pub, signer) // not self-signed: other key
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chains = append(chains, []*x509.Certificate{c})
+	}
+	out := DescribeChains(chains)
+	if got := out[0].Link; got != "Issuer is not present in this input — chain is incomplete" {
+		t.Errorf("first chain: %q", got)
+	}
+	if got := out[n-1].Link; got != issuerNotSearched {
+		t.Errorf("last chain: %q, want %q", got, issuerNotSearched)
 	}
 }

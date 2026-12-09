@@ -273,6 +273,9 @@ yet valid.
   and one keystore is opened at a time. While such a decoding still runs,
   other keystores are not tried (yellow "Not opened: another keystore is
   still being decoded"); try again in a moment.
+- An issuer missing from its chain is looked for in the other chains with at
+  most 64 signature checks per input; after that the chain says "Issuer not
+  looked for in the other chains". Real inputs need a handful.
 - A Secret's first 16 keystore entries are opened; more are listed as
   not opened.
 - JCEKS keystores (`.jceks`) are not read; convert them to PKCS#12 with
