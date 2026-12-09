@@ -16,7 +16,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - size limit `maxInput` (4 MiB) in UI (`MAX_FILE`), API and CLI; for `binary` the decoded size counts; request body capped at `maxRequest`; over → `errTooLarge`
 
 ### Kubernetes Secrets (`secret.go`, `consistency.go`)
-- YAML, JSON or data-line snippet; decodes `tls.crt`, `ca.crt`, `tls.key` and keystore entries (`*.p12`, `*.pfx`, `*.jks`); shows name, namespace, type, ignored file-like entries (e.g. `server.der`); every cert and key has a `source`
+- YAML, JSON or data-line snippet; the `last-applied-configuration` annotation is dropped first (`dropLastApplied`: plain JSON in `-o yaml`; escaped in `-o json`, where the entry patterns do not match it); decodes `tls.crt`, `ca.crt`, `tls.key` and keystore entries (`*.p12`, `*.pfx`, `*.jks`); shows name, namespace, type, ignored file-like entries (e.g. `server.der`); every cert and key has a `source`
 - consistency (`checkStore`): keystore ↔ `tls.crt` leaf (first non-CA cert, `tlsLeaf`) + chain (may come from `ca.crt`) + `tls.key`; truststore ↔ `ca.crt` (missing = error, extra = warn); results in `SecretInfo.Checks`; CLI `Check …` lines, UI rows in the Secret section
 
 ### Keystores (`pkcs12.go` with `go-pkcs12`, `jks.go`)

@@ -183,7 +183,10 @@ decoded; the certificates are listed `tls.crt` first, then `ca.crt`, so the
 chain check runs leaf → CA, and each one shows which entry it came from.
 `tls.key` goes through the private key check. The Secret's name, namespace
 and type are shown when present. Other file-like entries (e.g.
-`server.der`) are listed as ignored. A Secret written with `stringData`
+`server.der`) are listed as ignored. The
+`kubectl.kubernetes.io/last-applied-configuration` annotation is skipped: it
+holds the Secret as it was once applied, possibly with entries removed since.
+A Secret written with `stringData`
 (plain PEM in YAML) is read as PEM: its certificates and key are checked,
 but its name and entries are not shown.
 

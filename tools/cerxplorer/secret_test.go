@@ -32,6 +32,21 @@ type: kubernetes.io/tls
 	// kubectl -o json, compacted: labels (with a "name") come before name.
 	json := `{"apiVersion":"v1","data":{"ca.crt":"` + ca + `","tls.crt":"` + crt + `"},"kind":"Secret",` +
 		`"metadata":{"labels":{"name":"web-frontend"},"name":"api-tls","namespace":"demo"},"type":"kubernetes.io/tls"}`
+	// kubectl -o yaml after kubectl apply: the annotation holds the applied
+	// Secret as plain JSON, here with a ca.crt no longer in data.
+	applied := `apiVersion: v1
+data:
+  tls.crt: ` + crt + `
+kind: Secret
+metadata:
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: |
+      {"apiVersion":"v1","data":{"ca.crt":"` + ca + `","keystore.p12":"` + ca + `","tls.crt":"` + crt + `"},"kind":"Secret"}
+
+  name: web-tls
+  namespace: demo
+type: kubernetes.io/tls
+`
 	snippet := "  tls.crt: " + crt + "\n  tls.key: " + key + "\n"
 
 	tests := []struct {
@@ -42,6 +57,7 @@ type: kubernetes.io/tls
 	}{
 		{"YAML", yaml, "web-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt,tls.key", "server.der"},
 		{"compact JSON", json, "api-tls", "demo", "kubernetes.io/tls", "tls.crt,ca.crt", ""},
+		{"last-applied annotation ignored", applied, "web-tls", "demo", "kubernetes.io/tls", "tls.crt", ""},
 		{"data snippet", snippet, "", "", "", "tls.crt,tls.key", ""},
 	}
 	for _, tt := range tests {

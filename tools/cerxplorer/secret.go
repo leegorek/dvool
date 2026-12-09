@@ -34,7 +34,8 @@ type Secret struct {
 var (
 	// "tls.crt: LS0…" (YAML) or "\"tls.crt\": \"LS0…\"" (JSON). The value must
 	// follow directly, so managedFields ("f:tls.crt: {}") and the escaped JSON
-	// in last-applied-configuration annotations do not match.
+	// in last-applied-configuration annotations of `-o json` do not match
+	// (`-o yaml` writes that JSON unescaped: dropLastApplied removes it).
 	reSecretEntry = regexp.MustCompile(`"?(tls\.crt|ca\.crt|tls\.key)"?[ \t]*:[ \t]*"?([A-Za-z0-9+/=]{4,})`)
 
 	// Keystore entries, e.g. keystore.p12, truststore.pfx, keystore.jks;
@@ -56,6 +57,7 @@ func ParseSecret(in string) (*Secret, bool) {
 	if looksPEM(in) {
 		return nil, false
 	}
+	in = dropLastApplied(in)
 	matches := reSecretEntry.FindAllStringSubmatch(in, -1)
 	storeMatches := reStoreEntry.FindAllStringSubmatch(in, -1)
 	if len(matches) == 0 && len(storeMatches) == 0 {
@@ -96,6 +98,38 @@ func ParseSecret(in string) (*Secret, bool) {
 		s.Info.Type = m[1]
 	}
 	return s, true
+}
+
+// lastApplied is the annotation where kubectl apply keeps the Secret as it
+// was applied, data included.
+const lastApplied = "kubectl.kubernetes.io/last-applied-configuration:"
+
+// dropLastApplied removes the last-applied-configuration annotation from YAML:
+// its line and the more deeply indented lines of its value. `kubectl get -o
+// yaml` writes that value as plain JSON, whose entries would otherwise be
+// read as the Secret's data, including ones removed since.
+func dropLastApplied(in string) string {
+	if !strings.Contains(in, lastApplied) {
+		return in
+	}
+	var out strings.Builder
+	skip := -1 // indent of the annotation line while skipping its value
+	for _, line := range strings.SplitAfter(in, "\n") {
+		text := strings.TrimLeft(line, " \t")
+		indent := len(line) - len(text)
+		if skip >= 0 {
+			if strings.TrimSpace(text) == "" || indent > skip {
+				continue
+			}
+			skip = -1
+		}
+		if strings.HasPrefix(text, lastApplied) {
+			skip = indent
+			continue
+		}
+		out.WriteString(line)
+	}
+	return out.String()
 }
 
 // metadataField finds a field directly under metadata. Labels can contain the
