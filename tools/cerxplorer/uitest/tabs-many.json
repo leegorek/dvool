@@ -7,5 +7,12 @@
   {"type": "payments-gateway.production.eu-west-1.internal.example.com"},
   {"key": "Enter"},
   {"expect": ".tab.active .tab-name", "text": "payments-gateway.production.eu-west-1.internal.example.com"},
+  {"expect": ".tab.active", "inview": true, "note": "the renamed tab is scrolled fully into view"},
+  {"click": "#tab-add"},
+  {"expect": ".tab.active .tab-name", "text": "tab13"},
+  {"file": "demo/cerxplorer/local/01-valid-chain.pem", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".tab.active .tab-name", "text": "www.dvool.demo"},
+  {"expect": ".tab.active", "inview": true, "note": "an auto-named tab is scrolled fully into view"},
   {"screenshot": "tab-bar", "note": "tab bar scrolls sideways, the long name ends in …"}
 ]}

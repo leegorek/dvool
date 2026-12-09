@@ -114,10 +114,13 @@ function updateClose() {
   tabs.forEach((t) => (t.button.querySelector(".tab-close").hidden = tabs.length < 2));
 }
 
+// setName names a tab; the active one is kept fully in view, as a longer
+// name can push it past the edge of the tab bar.
 function setName(tab, name) {
   tab.name = name;
   tab.label.textContent = name;
   tab.button.title = name + " (double-click or F2 to rename)";
+  if (tab === active) tab.button.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 
 // autoName sets the name from a decode: the first certificate's CN, made

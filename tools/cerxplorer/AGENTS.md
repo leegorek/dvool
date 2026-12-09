@@ -42,7 +42,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 
 ### UI (`web/cerxplorer/`)
 - tabs: each tab is a clone of `#tab-template` (input, password, Detected pill, error box, results) with its own state object (`seq`, `binaryText`); a reply lands only in the tab that sent it; inactive panels are `hidden`
-- tab names: `tabN` (counter, never reused); a decode with certificates renames to the first cert's `commonName`, `" (2)"`, `" (3)"` … if another tab has that name; double-click or F2 renames by hand and pins the name (`manual`); empty name → back to `tabN`; Clear resets an automatic name to `tabN`
+- tab names: `tabN` (counter, never reused); a decode with certificates renames to the first cert's `commonName`, `" (2)"`, `" (3)"` … if another tab has that name; double-click or F2 renames by hand and pins the name (`manual`); empty name → back to `tabN`; Clear resets an automatic name to `tabN`; `setName` scrolls the active tab fully into view (a longer name can push it past the bar's edge)
 - tabs: **+** adds one, × or Delete closes (not the last one); in memory only, never `localStorage` (inputs may hold keys and passwords)
 - sections, top to bottom: Kubernetes Secret (with check rows), Keystores (n), Private key check, Chain table (UI shows the date only, full time on hover), one card per cert with all fields and a PEM toggle with Copy
 - icons from `web/icons.js` on buttons, the Detected pill, badges (ok / clock / warn / error), chain links and headings; drop hint while a file is dragged over the box

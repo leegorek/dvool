@@ -33,6 +33,8 @@ to the repository root):
       "texts": [T, ...]          texts of all visible matches, in order
       "value": T                 first visible match's value (inputs)
       "focused": true            first visible match has the focus
+      "inview": true             ... is wholly inside its scrolling parents
+                                 and the window (not scrolled out of view)
   {"screenshot": NAME}           DIR/<scenario>-NAME-<width>.png
   {"sleep": MS}                  pause (prefer expect, which waits)
 """
@@ -46,8 +48,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = """(sel) => { const all = [...document.querySelectorAll(sel)]
   .filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
   const t = (e) => e.textContent.replace(/\\s+/g, ' ').trim();
+  const inview = (e) => { const r = e.getBoundingClientRect();
+    const inside = (b) => r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1;
+    for (let p = e.parentElement; p; p = p.parentElement) {
+      const o = getComputedStyle(p); if (/(auto|scroll|hidden)/.test(o.overflowX + o.overflowY) && !inside(p.getBoundingClientRect())) return false; }
+    return inside({left: 0, top: 0, right: innerWidth, bottom: innerHeight}); };
   return {count: all.length, texts: all.map(t), value: all.length ? all[0].value ?? null : null,
-          focused: all.length > 0 && all[0] === document.activeElement}; }"""
+          focused: all.length > 0 && all[0] === document.activeElement,
+          inview: all.length > 0 && inview(all[0])}; }"""
 
 
 def check(want, got):
@@ -66,6 +74,8 @@ def check(want, got):
         bad.append(f"value {got['value']!r}, want {want['value']!r}")
     if "focused" in want and got["focused"] != want["focused"]:
         bad.append(f"focused {got['focused']}, want {want['focused']}")
+    if "inview" in want and got["inview"] != want["inview"]:
+        bad.append(f"inview {got['inview']}, want {want['inview']}")
     return "; ".join(bad)
 
 

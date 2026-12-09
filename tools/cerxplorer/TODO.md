@@ -4,7 +4,6 @@ Open work only: what the tool does is in `AGENTS.md` "Current State", the
 history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- tab bar: after a rename or auto-name makes the active tab wider, it is not scrolled fully into view (`dev/uicheck.sh cerxplorer` → `screenshot/tabs-many-tab-bar-1280.png`): scroll the active tab into view in `setName`
 
 ## To test manually (in a real browser; layout is pre-checked with `dev/uicheck.sh`)
 - tabs (the rest is in `uitest/tabs-*.json`, run by `dev/uicheck.sh cerxplorer`):
