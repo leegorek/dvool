@@ -4,6 +4,8 @@
 # stops dvool. Screenshots: screenshot/<name>-{desktop,phone}[-dark].png.
 #
 # usage: dev/uicheck.sh NAME [uishot args, e.g. --input FILE --password PW]
+# NAME only names the screenshots; the page is uishot.py's default
+# (/cerxplorer/) unless --url is given.
 #
 # Runs outside the Claude Code sandbox (Chromium needs a Unix socket):
 # `excludedCommands` in .claude/settings.json names this script.

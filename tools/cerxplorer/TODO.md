@@ -4,12 +4,9 @@ Open work only: what the tool does is in `AGENTS.md` "Current State", the
 history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- small: tab bar re-check in "To test manually" passed `dev/uicheck.sh` (2026-12-09): update that note
-- small: `dev/uicheck.sh` comment: NAME only names the screenshots; the page is `/cerxplorer/` unless `--url`
-- deps: `go-pkcs12` 0.7.4 → 0.8.0, `golang.org/x/crypto` 0.59 → 0.60
 
-## To test manually (in a real browser; layout is pre-checked with `dev/uishot.py`)
-- tabs (layout passed `dev/uicheck.sh` with one tab; tab bar's vertical scrollbar fixed with `overflow-y: hidden`, not yet re-checked: run `dev/uicheck.sh tabs --input demo/cerxplorer/local/01-valid-chain.pem`; steps below become `dev/uitest.py` scenarios once it exists):
+## To test manually (in a real browser; layout is pre-checked with `dev/uicheck.sh`)
+- tabs (layout, incl. the tab bar without a vertical scrollbar, passed `dev/uicheck.sh` with one tab, 2026-12-09; steps below become `dev/uitest.py` scenarios once it exists):
   - page opens with one tab `tab1`, no × on it; **+** adds `tab2` and switches to it; closing a tab never reuses its number
   - decode a chain → tab renamed to the leaf CN; same chain in another tab → `<CN> (2)`; key-only input or error → name unchanged
   - double-click a tab → rename field; Enter keeps, Escape cancels, empty → `tabN`; a later decode keeps the manual name
