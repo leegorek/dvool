@@ -28,7 +28,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 
 ### Work limits
 - `checkIterations` refuses a PKCS#12 whose readable parts ask for more than `maxPBEIterations` (1 000 000), MAC and PBE / PBKDF2 / PBES2 / PBMAC1 params
-- settings inside encrypted data: `decodeWithin` gives the keystores of one input `storeBudget` (5 s, `collected.deadline`) and runs one PKCS#12 decoding at a time (`decodeSlot`); an overrun keeps running until done, so it costs at most one core
+- settings inside encrypted data: `decodeWithin` gives the keystores of one input `storeBudget` (5 s, `collected.deadline`) and runs one PKCS#12 decoding at a time (`decodeSlot`); an overrun keeps running until done, so it costs at most one core; a keystore that never got the slot before the deadline is warn "another keystore is still being decoded" (`errBusy`), not blamed
 - at most `maxSecretStores` (16) keystores per Secret; at most `maxIssuerCandidates` (8) signature checks per cert when linking across chains
 
 ### Chains and checks (`describe.go`, `keys.go`)

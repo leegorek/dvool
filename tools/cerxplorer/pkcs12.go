@@ -67,6 +67,10 @@ func openStoreUntil(name string, data []byte, password string, deadline time.Tim
 			info.Status, info.Result = "error", "Not opened: "+err.Error()
 			return nil, info
 		}
+		if errors.Is(err, errBusy) {
+			info.Status, info.Result = "warn", "Not opened: "+err.Error()
+			return nil, info
+		}
 		if err == nil {
 			info.Status, info.Result = "ok", st.summary()
 			return st, info
@@ -229,15 +233,20 @@ var decodeSlot = make(chan struct{}, 1)
 
 var errBudget = errors.New("gave up after a few seconds — the file asks for too much key derivation work")
 
-// decodeWithin runs decode in the decoding slot and returns errBudget if
-// the slot is not free or decode does not finish before deadline.
+// errBusy: the slot stayed taken by an earlier decoding past its deadline,
+// so this file was never tried and is not to blame.
+var errBusy = errors.New("another keystore is still being decoded — try again in a moment")
+
+// decodeWithin runs decode in the decoding slot. It returns errBusy if the
+// slot is not free before deadline, errBudget if decode does not finish
+// before it.
 func decodeWithin(deadline time.Time, decode func() (*store, error)) (*store, error) {
 	timer := time.NewTimer(time.Until(deadline))
 	defer timer.Stop()
 	select {
 	case decodeSlot <- struct{}{}:
 	case <-timer.C:
-		return nil, errBudget
+		return nil, errBusy
 	}
 	type result struct {
 		st  *store

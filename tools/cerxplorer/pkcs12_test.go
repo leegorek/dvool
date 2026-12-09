@@ -269,7 +269,8 @@ func TestIterationCapBeforeDecoding(t *testing.T) {
 }
 
 // A decoding past its deadline gives up with errBudget, and holds the one
-// decoding slot until it is really done, so later ones wait for it.
+// decoding slot until it is really done, so later ones wait for it and give
+// up with errBusy, which does not blame their file.
 func TestDecodeWithin(t *testing.T) {
 	release := make(chan struct{})
 	slow := func() (*store, error) { <-release; return &store{}, nil }
@@ -278,8 +279,8 @@ func TestDecodeWithin(t *testing.T) {
 		t.Fatalf("slow decode: err %v, want errBudget", err)
 	}
 	quick := func() (*store, error) { return &store{}, nil }
-	if _, err := decodeWithin(time.Now().Add(50*time.Millisecond), quick); !errors.Is(err, errBudget) {
-		t.Errorf("slot still busy: err %v, want errBudget", err)
+	if _, err := decodeWithin(time.Now().Add(50*time.Millisecond), quick); !errors.Is(err, errBusy) {
+		t.Errorf("slot still busy: err %v, want errBusy", err)
 	}
 	close(release) // the slow decode finishes and frees the slot
 	if st, err := decodeWithin(time.Now().Add(time.Second), quick); err != nil || st == nil {

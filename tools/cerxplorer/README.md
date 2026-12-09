@@ -270,7 +270,9 @@ yet valid.
   so a crafted file cannot keep the tool busy for hours. Only the readable
   parts can be checked; for settings inside encrypted data, opening the
   keystores of one input stops after 5 seconds ("Not opened: gave up …"),
-  and one keystore is opened at a time.
+  and one keystore is opened at a time. While such a decoding still runs,
+  other keystores are not tried (yellow "Not opened: another keystore is
+  still being decoded"); try again in a moment.
 - A Secret's first 16 keystore entries are opened; more are listed as
   not opened.
 - JCEKS keystores (`.jceks`) are not read; convert them to PKCS#12 with
