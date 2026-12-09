@@ -16,30 +16,40 @@
     <h1>cerxplorer</h1>
     <p class="sub">Paste an X.509 certificate chain and read it back in order. Everything is parsed locally by this process — nothing leaves your machine.</p>
 
-    <div class="pane">
-      <label for="chain">Certificate chain</label>
-      <p class="hint">Paste, open or drop a certificate chain, keystore (.p12 / .jks), Kubernetes Secret or private key — the format is detected automatically. See Help for details.</p>
-      <div class="drop-wrap" id="drop-wrap">
-        <textarea id="chain" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;MIIF...&#10;-----END CERTIFICATE-----&#10;&#10;or: kubectl get secret my-tls -o jsonpath=&quot;{.data.tls\.crt}&quot;"></textarea>
-        <div class="drop-hint" id="drop-hint" aria-hidden="true">Drop file to decode</div>
-      </div>
-      <div class="actions">
-        <button class="primary" id="decode">Decode</button>
-        <button class="ghost" id="clear">Clear</button>
-        <button class="ghost" id="open">Open file…</button>
-        <input type="file" id="file" hidden>
-        <span class="note">Ctrl+Enter to decode</span>
-        <span id="detected" class="pill end" hidden></span>
-      </div>
-      <div class="password-row" id="password-row" hidden>
-        <label for="password">Password for keystores (.p12 / .pfx / .jks)</label>
-        <input type="password" id="password" autocomplete="off" spellcheck="false">
-        <span class="note">Enter to decode; used for all of them, never stored</span>
-      </div>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Inputs">
+      <button class="tab-add ghost small" id="tab-add" type="button" title="New tab" aria-label="New tab">+</button>
     </div>
+    <div id="panels"></div>
 
-    <div id="error" class="error-box" hidden></div>
-    <section id="results"></section>
+    <!-- One tab's input and results; app.js clones it for every tab. -->
+    <template id="tab-template">
+      <div class="panel" role="tabpanel">
+        <div class="pane">
+          <label data-for="chain">Certificate chain</label>
+          <p class="hint">Paste, open or drop a certificate chain, keystore (.p12 / .jks), Kubernetes Secret or private key — the format is detected automatically. See Help for details.</p>
+          <div class="drop-wrap">
+            <textarea class="chain" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;MIIF...&#10;-----END CERTIFICATE-----&#10;&#10;or: kubectl get secret my-tls -o jsonpath=&quot;{.data.tls\.crt}&quot;"></textarea>
+            <div class="drop-hint" aria-hidden="true">Drop file to decode</div>
+          </div>
+          <div class="actions">
+            <button class="primary decode">Decode</button>
+            <button class="ghost clear">Clear</button>
+            <button class="ghost open">Open file…</button>
+            <input type="file" class="file" hidden>
+            <span class="note">Ctrl+Enter to decode</span>
+            <span class="pill end detected" hidden></span>
+          </div>
+          <div class="password-row" hidden>
+            <label data-for="password">Password for keystores (.p12 / .pfx / .jks)</label>
+            <input type="password" class="password" autocomplete="off" spellcheck="false">
+            <span class="note">Enter to decode; used for all of them, never stored</span>
+          </div>
+        </div>
+
+        <div class="error-box" hidden></div>
+        <section class="results"></section>
+      </div>
+    </template>
   </main>
 </div>
 

@@ -96,6 +96,11 @@ There is no colour when the output is piped or `NO_COLOR` is set.
 
 ## Web UI
 
+- each tab holds one input and its results; **+** opens a new tab, × closes
+  one
+- a tab is called `tab1`, `tab2`, … until a decode names it after the first
+  certificate's CN (`example.com (2)` if another tab has that name);
+  double-click a tab to give it your own name, which then stays
 - paste into the box and press **Decode**, or use **Open file…**, or drop a
   file onto the box
 - a badge next to Decode shows what was detected

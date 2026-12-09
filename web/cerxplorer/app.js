@@ -1,80 +1,257 @@
 "use strict";
 
-const $ = (id) => document.getElementById(id);
-const results = $("results");
-const errorBox = $("error");
-const chain = $("chain");
-const detected = $("detected");
-const password = $("password");
-const passwordRow = $("password-row");
+// Tabs: each tab is a clone of #tab-template with its own input, password,
+// results and request counter, so a reply always lands in the tab that
+// asked for it. A tab starts as tabN (N counts up, never reused) and takes
+// the CN of its first certificate on decode, with " (2)", " (3)" … when
+// another tab already has that name. A name set by double-click stays.
+// Tabs live in memory only: inputs may hold private keys and passwords.
 
-// Button and drop-hint icons (from /icons.js).
-$("decode").prepend(icon("run", 15));
-$("clear").prepend(icon("clear", 15));
-$("open").prepend(icon("folder", 15));
-$("drop-hint").prepend(icon("drop", 22));
+const tabBar = document.getElementById("tabs");
+const addButton = document.getElementById("tab-add");
+const panels = document.getElementById("panels");
+const template = document.getElementById("tab-template");
 
-$("decode").addEventListener("click", () => parse(chain.value));
+const tabs = [];
+let active = null;
+let tabCount = 0;
 
-$("clear").addEventListener("click", () => {
-  seq++; // a reply still on its way is no longer wanted
-  busy(false);
-  chain.value = "";
-  password.value = "";
-  passwordRow.hidden = true;
-  render([]);
-  showError("");
-  showDetected("");
-});
+addButton.addEventListener("click", () => select(newTab()));
 
-// Files: "Open file…" or drop onto the box. Text files (PEM, base64)
-// go in as they are; binary ones (DER, .p7b) are base64-encoded first, so
-// the same autodetection handles them.
-const fileInput = $("file");
-$("open").addEventListener("click", () => fileInput.click());
-fileInput.addEventListener("change", () => {
-  if (fileInput.files[0]) loadFile(fileInput.files[0]);
-  fileInput.value = "";
-});
-// While a file is dragged over the box, a "Drop file to decode" hint shows.
-const dropWrap = $("drop-wrap");
-const dragging = (on) => dropWrap.classList.toggle("dragging", on);
-chain.addEventListener("dragover", (e) => {
-  e.preventDefault();
-  dragging(e.dataTransfer.types.includes("Files"));
-});
-chain.addEventListener("dragleave", () => dragging(false));
-chain.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dragging(false);
-  if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
-});
+// newTab builds a tab and its panel and returns it.
+function newTab() {
+  const n = ++tabCount;
+  const panel = template.content.firstElementChild.cloneNode(true);
+  const q = (cls) => panel.querySelector("." + cls);
+  // Labels point at their own tab's fields.
+  panel.querySelectorAll("label[data-for]").forEach((l) => {
+    const field = q(l.dataset.for);
+    field.id = `${l.dataset.for}-${n}`;
+    l.htmlFor = field.id;
+  });
+
+  // A div, not a <button>: the rename field cannot sit inside a button.
+  const button = el("div", { class: "tab", role: "tab", tabindex: "0", id: `tab-${n}` });
+  const label = el("span", { class: "tab-name" });
+  const close = el("span", { class: "tab-close", role: "button", title: "Close tab", "aria-label": "Close tab" });
+  close.append(icon("clear", 12));
+  button.append(label, close);
+  panel.id = `panel-${n}`;
+  button.setAttribute("aria-controls", panel.id);
+  panel.setAttribute("aria-labelledby", button.id);
+
+  const tab = {
+    defaultName: "tab" + n,
+    name: "",
+    manual: false,
+    button,
+    label,
+    panel,
+    seq: 0, // numbers the requests: only the reply to the latest is shown
+    binaryText: null, // base64 of the last binary file loaded, see loadFile
+    chain: q("chain"),
+    password: q("password"),
+    passwordRow: q("password-row"),
+    detected: q("detected"),
+    errorBox: q("error-box"),
+    results: q("results"),
+    dropWrap: q("drop-wrap"),
+    fileInput: q("file"),
+  };
+  setName(tab, tab.defaultName);
+
+  button.addEventListener("click", (e) => {
+    if (e.target.closest(".tab-close")) closeTab(tab);
+    else select(tab);
+  });
+  button.addEventListener("keydown", (e) => {
+    if (e.target !== button) return;
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      select(tab);
+    }
+    if (e.key === "F2") rename(tab);
+    if (e.key === "Delete") closeTab(tab);
+  });
+  button.addEventListener("dblclick", (e) => {
+    if (!e.target.closest(".tab-close")) rename(tab);
+  });
+  wire(tab, q);
+
+  tabs.push(tab);
+  tabBar.insertBefore(button, addButton);
+  panels.append(panel);
+  updateClose();
+  return tab;
+}
+
+// select shows a tab and hides the others.
+function select(tab) {
+  active = tab;
+  tabs.forEach((t) => {
+    const on = t === tab;
+    t.button.classList.toggle("active", on);
+    t.button.setAttribute("aria-selected", on);
+    t.panel.hidden = !on;
+  });
+  tab.button.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+// closeTab drops a tab and its input; the neighbour becomes active.
+function closeTab(tab) {
+  if (tabs.length < 2) return;
+  const i = tabs.indexOf(tab);
+  tabs.splice(i, 1);
+  tab.seq++; // a reply still on its way is no longer wanted
+  tab.button.remove();
+  tab.panel.remove();
+  if (active === tab) select(tabs[Math.min(i, tabs.length - 1)]);
+  updateClose();
+}
+
+// The last tab cannot be closed: its close button hides.
+function updateClose() {
+  tabs.forEach((t) => (t.button.querySelector(".tab-close").hidden = tabs.length < 2));
+}
+
+function setName(tab, name) {
+  tab.name = name;
+  tab.label.textContent = name;
+  tab.button.title = name + " (double-click or F2 to rename)";
+}
+
+// autoName sets the name from a decode: the first certificate's CN, made
+// unique with " (2)", " (3)" … Without certificates the name stays.
+function autoName(tab, certs) {
+  if (tab.manual || !certs.length) return;
+  const cn = certs[0].commonName || "";
+  if (!cn) return;
+  const taken = new Set(tabs.filter((t) => t !== tab).map((t) => t.name));
+  let name = cn;
+  for (let i = 2; taken.has(name); i++) name = `${cn} (${i})`;
+  setName(tab, name);
+}
+
+// rename edits the name in place: Enter or leaving the field keeps it,
+// Escape cancels. An empty name goes back to tabN, and the next decode
+// names the tab after its CN again.
+function rename(tab) {
+  const input = el("input", { class: "tab-edit", type: "text", spellcheck: "false", "aria-label": "Tab name" });
+  input.value = tab.name;
+  tab.label.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = (keep) => {
+    if (done) return;
+    done = true;
+    input.replaceWith(tab.label);
+    tab.button.focus();
+    const name = input.value.trim();
+    if (!keep || name === tab.name) return;
+    if (name) {
+      tab.manual = true;
+      setName(tab, name);
+    } else {
+      tab.manual = false;
+      setName(tab, tab.defaultName);
+    }
+  };
+  input.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") finish(true);
+    if (e.key === "Escape") finish(false);
+  });
+  input.addEventListener("blur", () => finish(true));
+  // Keys and clicks in the field do not reach the tab button.
+  input.addEventListener("click", (e) => e.stopPropagation());
+  input.addEventListener("dblclick", (e) => e.stopPropagation());
+}
+
+// wire connects one tab's controls.
+function wire(tab, q) {
+  const { chain, password, fileInput, dropWrap } = tab;
+
+  // Button and drop-hint icons (from /icons.js).
+  q("decode").prepend(icon("run", 15));
+  q("clear").prepend(icon("clear", 15));
+  q("open").prepend(icon("folder", 15));
+  q("drop-hint").prepend(icon("drop", 22));
+
+  q("decode").addEventListener("click", () => parse(tab, chain.value));
+
+  q("clear").addEventListener("click", () => {
+    tab.seq++; // a reply still on its way is no longer wanted
+    busy(tab, false);
+    chain.value = "";
+    password.value = "";
+    tab.passwordRow.hidden = true;
+    render(tab, []);
+    showError(tab, "");
+    showDetected(tab, "");
+    if (!tab.manual) setName(tab, tab.defaultName);
+  });
+
+  // Files: "Open file…" or drop onto the box. Text files (PEM, base64)
+  // go in as they are; binary ones (DER, .p7b) are base64-encoded first, so
+  // the same autodetection handles them.
+  q("open").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files[0]) loadFile(tab, fileInput.files[0]);
+    fileInput.value = "";
+  });
+  // While a file is dragged over the box, a "Drop file to decode" hint shows.
+  const dragging = (on) => dropWrap.classList.toggle("dragging", on);
+  chain.addEventListener("dragover", (e) => {
+    e.preventDefault();
+    dragging(e.dataTransfer.types.includes("Files"));
+  });
+  chain.addEventListener("dragleave", () => dragging(false));
+  chain.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dragging(false);
+    if (e.dataTransfer.files[0]) loadFile(tab, e.dataTransfer.files[0]);
+  });
+
+  // Enter in the password box decodes again with the password.
+  password.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      parse(tab, chain.value);
+    }
+  });
+
+  // Ctrl/Cmd+Enter decodes.
+  chain.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      parse(tab, chain.value);
+    }
+  });
+}
 
 const MAX_FILE = 4 << 20; // same as the server's input limit (maxInput)
 
-// binaryText is the base64 text of the last binary file loaded, so the
-// backend can label it "binary file" as long as the box still holds it.
-let binaryText = null;
-
-async function loadFile(file) {
+async function loadFile(tab, file) {
   if (file.size > MAX_FILE) {
     // The old results would look like this file's: drop them (and any reply
     // still on its way). The box keeps its text, so Decode brings them back.
-    seq++;
-    busy(false);
-    showError(`${file.name} is too large (${file.size} bytes) — a certificate chain is a few KB.`);
-    showDetected("");
-    passwordRow.hidden = true;
-    password.value = "";
-    render([]);
+    tab.seq++;
+    busy(tab, false);
+    showError(tab, `${file.name} is too large (${file.size} bytes) — a certificate chain is a few KB.`);
+    showDetected(tab, "");
+    tab.passwordRow.hidden = true;
+    tab.password.value = "";
+    render(tab, []);
     return;
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
   const text = decodeText(bytes);
   const binary = text === null;
-  chain.value = binary ? toBase64(bytes) : text;
-  binaryText = binary ? chain.value : null;
-  parse(chain.value);
+  tab.chain.value = binary ? toBase64(bytes) : text;
+  // The backend labels it "binary file" as long as the box still holds it.
+  tab.binaryText = binary ? tab.chain.value : null;
+  parse(tab, tab.chain.value);
 }
 
 // decodeText returns the file as text, or null for a binary file: text is
@@ -97,96 +274,78 @@ function toBase64(bytes) {
   return btoa(bin);
 }
 
-// Enter in the password box decodes again with the password.
-password.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    parse(chain.value);
-  }
-});
-
-// Ctrl/Cmd+Enter decodes.
-chain.addEventListener("keydown", (e) => {
-  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-    e.preventDefault();
-    parse(chain.value);
-  }
-});
-
-// seq numbers the requests: only the reply to the latest one is shown, so
-// a slow keystore decode cannot overwrite a newer result.
-let seq = 0;
-
 // busy marks a decode in progress: "Decoding…" in the Detected pill and the
 // old results dimmed. It shows only after a short delay, so quick decodes
 // do not flicker.
-function busy(on) {
-  if (on) showDetected("Decoding…");
-  results.classList.toggle("stale", on);
+function busy(tab, on) {
+  if (on) showDetected(tab, "Decoding…");
+  tab.results.classList.toggle("stale", on);
 }
 
 // parse sends the input without a format, so the backend autodetects it.
-async function parse(input) {
-  const mine = ++seq;
-  busy(false);
+async function parse(tab, input) {
+  const mine = ++tab.seq;
+  busy(tab, false);
   if (!input.trim()) {
-    showError("Nothing to decode — paste a certificate chain first.");
-    showDetected("");
-    render([]);
+    showError(tab, "Nothing to decode — paste a certificate chain first.");
+    showDetected(tab, "");
+    render(tab, []);
     return;
   }
-  const slow = setTimeout(() => mine === seq && busy(true), 300);
+  const slow = setTimeout(() => mine === tab.seq && busy(tab, true), 300);
   try {
     const res = await fetch("/api/cerxplorer/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input, binary: input === binaryText, password: password.value || undefined }),
+      body: JSON.stringify({ input, binary: input === tab.binaryText, password: tab.password.value || undefined }),
     });
     const isJSON = (res.headers.get("Content-Type") || "").startsWith("application/json");
     const body = isJSON ? JSON.parse(await res.text(), visibleText) : (await res.text()).trim();
-    if (mine !== seq) return;
-    busy(false);
+    if (mine !== tab.seq) return;
+    busy(tab, false);
     // The API always answers JSON; anything else is the server refusing the
     // request (e.g. guard.go's plain-text 403), so show its own words.
     if (!isJSON) {
-      showError(`Server answered HTTP ${res.status}` + (body ? ": " + body : ""));
-      showDetected("");
-      render([]);
+      showError(tab, `Server answered HTTP ${res.status}` + (body ? ": " + body : ""));
+      showDetected(tab, "");
+      render(tab, []);
       return;
     }
     const data = body;
-    showDetected(data.format ? "Detected: " + data.format : "");
+    showDetected(tab, data.format ? "Detected: " + data.format : "");
     // The password box shows only while the input has keystores (.p12, .pfx,
     // .jks); when it hides, the password is cleared so it is not sent along
     // with later input.
-    passwordRow.hidden = !data.stores?.length;
-    if (passwordRow.hidden) password.value = "";
+    tab.passwordRow.hidden = !data.stores?.length;
+    if (tab.passwordRow.hidden) tab.password.value = "";
     if (data.error) {
-      showError(data.error);
-      render([]);
+      showError(tab, data.error);
+      render(tab, []);
       return;
     }
-    showError("");
-    render(data.certs || [], data.keys || [], data.secret, data.stores || []);
-    if (data.stores?.some((s) => s.status === "warn") && !password.value) password.focus();
+    showError(tab, "");
+    const certs = data.certs || [];
+    render(tab, certs, data.keys || [], data.secret, data.stores || []);
+    autoName(tab, certs);
+    if (data.stores?.some((s) => s.status === "warn") && !tab.password.value && tab === active) tab.password.focus();
   } catch (err) {
-    if (mine !== seq) return;
-    busy(false);
-    showError("Could not reach the local dvool process: " + err.message);
-    render([]);
+    if (mine !== tab.seq) return;
+    busy(tab, false);
+    showError(tab, "Could not reach the local dvool process: " + err.message);
+    render(tab, []);
   } finally {
     clearTimeout(slow);
   }
 }
 
-function showError(msg) {
-  errorBox.textContent = msg;
-  errorBox.hidden = !msg;
+function showError(tab, msg) {
+  tab.errorBox.textContent = msg;
+  tab.errorBox.hidden = !msg;
 }
 
-function showDetected(text) {
-  detected.replaceChildren(icon("detect", 13), document.createTextNode(text));
-  detected.hidden = !text;
+function showDetected(tab, text) {
+  tab.detected.replaceChildren(icon("detect", 13), document.createTextNode(text));
+  tab.detected.hidden = !text;
 }
 
 // STATUS_ICON maps a status class to its icon. Icons sit next to the text,
@@ -221,7 +380,8 @@ function linkContent(c) {
   return s;
 }
 
-function render(certs, keys = [], secret = null, stores = []) {
+function render(tab, certs, keys = [], secret = null, stores = []) {
+  const results = tab.results;
   results.replaceChildren();
   // Stores that need a password have no certificates yet, but the Secret
   // and the stores still show what they hold.
@@ -466,3 +626,5 @@ function el(tag, attrs = {}, text) {
   if (text !== undefined) node.textContent = text;
   return node;
 }
+
+select(newTab());

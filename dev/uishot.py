@@ -134,10 +134,12 @@ try:
             text = text.decode()
         except UnicodeDecodeError:
             text = base64.b64encode(text).decode()  # binary: paste as base64, as a user could
-        js(f"document.getElementById('chain').value = {json.dumps(text)}; document.getElementById('decode').click()")
+        # a field by id, or by class in the visible tab panel (cerxplorer tabs)
+        find = "const q = (c) => document.getElementById(c) || document.querySelector('.panel:not([hidden]) .' + c);"
+        js(f"(() => {{ {find} q('chain').value = {json.dumps(text)}; q('decode').click(); }})()")
         time.sleep(0.8)
         if a.password:
-            js(f"""(() => {{ const p = document.getElementById('password'); p.value = {json.dumps(a.password)};
+            js(f"""(() => {{ {find} const p = q('password'); p.value = {json.dumps(a.password)};
                 p.dispatchEvent(new KeyboardEvent('keydown', {{key: 'Enter', bubbles: true}})); }})()""")
             time.sleep(0.8)
 

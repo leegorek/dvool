@@ -40,9 +40,12 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - `Result.Problems()` (used by `-check`): cert status error, link error, key mismatch, keystore error, Secret check error
 
 ### UI (`web/cerxplorer/`)
+- tabs: each tab is a clone of `#tab-template` (input, password, Detected pill, error box, results) with its own state object (`seq`, `binaryText`); a reply lands only in the tab that sent it; inactive panels are `hidden`
+- tab names: `tabN` (counter, never reused); a decode with certificates renames to the first cert's `commonName`, `" (2)"`, `" (3)"` … if another tab has that name; double-click or F2 renames by hand and pins the name (`manual`); empty name → back to `tabN`; Clear resets an automatic name to `tabN`
+- tabs: **+** adds one, × or Delete closes (not the last one); in memory only, never `localStorage` (inputs may hold keys and passwords)
 - sections, top to bottom: Kubernetes Secret (with check rows), Keystores (n), Private key check, Chain table (UI shows the date only, full time on hover), one card per cert with all fields and a PEM toggle with Copy
 - icons from `web/icons.js` on buttons, the Detected pill, badges (ok / clock / warn / error), chain links and headings; drop hint while a file is dragged over the box
-- decode in progress: after 300 ms "Decoding…" and old results dimmed (`#results.stale`); requests numbered (`seq`), only the latest reply shown, Clear drops a pending one
+- decode in progress: after 300 ms "Decoding…" and old results dimmed (`.results.stale`); requests numbered per tab (`seq`), only the latest reply shown, Clear drops a pending one
 - errors: `result.error` in the error box; non-JSON reply → "Server answered HTTP <code>: <text>"; no reply → "Could not reach the local dvool process"; a file over 4 MiB is refused before sending and clears the old results
 - layout: summary tables wrap text above 600 px and scroll in their frame on phones; detail tables stack label over value on phones; badges and the Detected pill wrap
 
