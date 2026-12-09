@@ -323,13 +323,13 @@ func TestRunHelp(t *testing.T) {
 // Every flag must be explained in the README's "Command line" section.
 func TestReadmeMentionsFlags(t *testing.T) {
 	section := help.Section(Readme, help.CommandLine)
-	for _, name := range []string{"v", "json", "check"} {
+	for _, name := range []string{"v", "json", "check", "out", "key"} {
 		if !strings.Contains(section, "`-"+name+"`") {
 			t.Errorf("README \"Command line\" section does not mention `-%s`", name)
 		}
 	}
 	// ... and the list above must cover every flag the usage line shows.
-	if n := strings.Count(usageLine, "[-"); n != 3 {
+	if n := strings.Count(usageLine, "[-"); n != 5 {
 		t.Errorf("usage line has %d flags; update this test and the README", n)
 	}
 }

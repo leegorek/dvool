@@ -35,8 +35,9 @@ names the tool and may name the feature to focus on.
    section that can run here (demo files in place of `chain.pem` etc.) and
    compare with what "Output" and "Exit codes" say.
 4. **UI:** `dev/uicheck.sh <name> --input <a demo file>` as a Bash command of
-   its own (nothing before or after it, or it stays in the sandbox and
-   fails). It prints one line per layout run and PASS / FAIL per scenario
+   its own, by that relative path, with the shell already in the repository
+   root (no absolute path, no `cd … &&`, nothing piped or chained: otherwise
+   it stays in the sandbox and fails on a read-only Go cache). It prints one line per layout run and PASS / FAIL per scenario
    in `tools/<name>/uitest/`. Open a screenshot only when a line fails or
    the feature under test is visual.
 5. **The feature** (if the task names one): find what the README says about

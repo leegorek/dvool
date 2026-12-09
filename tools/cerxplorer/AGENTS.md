@@ -44,18 +44,27 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - tabs: each tab is a clone of `#tab-template` (input, password, Detected pill, error box, results) with its own state object (`seq`, `binaryText`); a reply lands only in the tab that sent it; inactive panels are `hidden`
 - tab names: `tabN` (counter, never reused); a decode with certificates renames to the first cert's `commonName`, `" (2)"`, `" (3)"` … if another tab has that name; double-click or F2 renames by hand and pins the name (`manual`); empty name → back to `tabN`; Clear resets an automatic name to `tabN`; `setName` scrolls the active tab fully into view (a longer name can push it past the bar's edge)
 - tabs: **+** adds one, × or Delete closes (not the last one); in memory only, never `localStorage` (inputs may hold keys and passwords)
-- sections, top to bottom: Kubernetes Secret (with check rows), Keystores (n), Private key check, Chain table (UI shows the date only, full time on hover), one card per cert with all fields and a PEM toggle with Copy
+- sections, top to bottom: Kubernetes Secret (with check rows), Keystores (n), Private key check, Save as PEM (buttons per file and Save all…; tls.key and Save all behind an inline box, `.save-confirm`), Chain table (UI shows the date only, full time on hover), one card per cert with all fields and a PEM toggle with Copy
 - icons from `web/icons.js` on buttons, the Detected pill, badges (ok / clock / warn / error), chain links and headings; drop hint while a file is dragged over the box
 - decode in progress: after 300 ms "Decoding…" and old results dimmed (`.results.stale`); requests numbered per tab (`seq`), only the latest reply shown, Clear drops a pending one
 - errors: `result.error` in the error box; non-JSON reply → "Server answered HTTP <code>: <text>"; no reply → "Could not reach the local dvool process"; a file over 4 MiB is refused before sending and clears the old results
 - layout: summary tables wrap text above 600 px and scroll in their frame on phones; detail tables stack label over value on phones; badges and the Detected pill wrap
 
 ### CLI and API
-- `dvool cerxplorer [-v] [-json] [-check] [file]` (`cli.go`, `Run`): file or piped stdin; no file and stdin a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret and store lines, summary table, key checks; `-json` = the API's JSON; exit 1 on parse error or `-check` problems, 2 on usage / read error
-- API: `POST /api/cerxplorer/parse` `{input, format?, binary?, password?}` → `{certs, format, keys, stores, secret, error}`
+- `dvool cerxplorer [-v] [-json] [-check] [-out dir [-key]] [file]` (`cli.go`, `Run`): file or piped stdin; no file and stdin a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret and store lines, summary table, key checks; `-json` = the API's JSON; exit 1 on parse error or `-check` problems, 2 on usage / read error
+- API: `POST /api/cerxplorer/parse` `{input, format?, binary?, password?}` → `{certs, format, keys, stores, secret, save, error}`; `POST /api/cerxplorer/export` same body + `key?` → `Files` `{tls.crt, ca.crt, tls.key, error}`; `POST /api/cerxplorer/save` + `key?`, `dir` → `Saved` `{dir, files, error}` (`readRequest` checks all bodies)
+
+### Save as PEM (`export.go`)
+- `Result.mat` (unexported, never in JSON) keeps the certificates and the readable private keys (input PEM, a Secret's `tls.key`, keystore keys); `Result.Save` (`SaveInfo`) has counts only and whether a key matches the leaf
+- `material.split`: leaf = the non-root end-entity cert a key matches, else the first with subject ≠ issuer, else the first self-signed one; tls.crt = leaf + issuers found by name and signature (up to, not including, a root); ca.crt = every root (subject = issuer and CA or version 1; by name, no signature check), once, input order; key = the one matching the leaf; written as PKCS#8 `PRIVATE KEY`
+- no certificates to save because of a keystore → the reason (`storeReason`: did not open / needs its password)
+- `Export(req, withKey)` = `Parse(req).Files(withKey)`; the UI keeps the request of the last decode (`tab.lastRequest`, dropped by `render` whenever there are no certificates: Clear, an error, a refused file) and sends it to `/export` on a click (no key in browser memory until then); a Blob download per file
+- CLI: `-out DIR` (+ `-key`) → `saveFiles`: DIR created if missing (0700); no file is overwritten
+- UI "Save all…": folder field (default `~/.secrets`, warning when tls.key is included) → `POST /api/cerxplorer/save` `{…, key?, dir}` → `Save` (`expandDir`: `~` = home, relative refused) → `saveFiles`; the server writes files only on this request
+- save buttons are `primary` (Decode's colour); Cancel stays `ghost` (any exists → nothing written), certs 0644, key 0600
 
 ## Rules
-- private keys are only compared in memory: never return, store or log them
+- private keys: compared in memory, never logged, never in the parse reply, `-json` or any error message; the only way out is an explicit save: `POST /api/cerxplorer/export` or `/save` with `"key": true` (the UI sends it only after its warning is confirmed) or the CLI's `-key` (with `-out`, mode 0600, warning on stderr); tests check the parse JSON and `Export` without key
 - the keystore password (PKCS#12 and JKS): only passed to `openStore`; never return, store or log it (a test checks the JSON result)
 - UI help: Help button on the page (shared `web/help.js`), text from `Readme` via `GET /api/cerxplorer/help`; the input hint on the page is one line, details live in the README
 - CLI help: `-h` (or `dvool help cerxplorer`) prints `printHelp`: README intro, usage + flags from the flag set, then README sections Input, Output, Command line; `README.md` is embedded (`Readme` in `cli.go`); usage errors print only the usage line and a hint, exit 2

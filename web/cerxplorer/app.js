@@ -297,10 +297,11 @@ async function parse(tab, input) {
   }
   const slow = setTimeout(() => mine === tab.seq && busy(tab, true), 300);
   try {
+    const req = { input, binary: input === tab.binaryText, password: tab.password.value || undefined };
     const res = await fetch("/api/cerxplorer/parse", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ input, binary: input === tab.binaryText, password: tab.password.value || undefined }),
+      body: JSON.stringify(req),
     });
     const isJSON = (res.headers.get("Content-Type") || "").startsWith("application/json");
     const body = isJSON ? JSON.parse(await res.text(), visibleText) : (await res.text()).trim();
@@ -328,7 +329,8 @@ async function parse(tab, input) {
     }
     showError(tab, "");
     const certs = data.certs || [];
-    render(tab, certs, data.keys || [], data.secret, data.stores || []);
+    tab.lastRequest = req; // "Save as PEM" sends it again, see download
+    render(tab, certs, data.keys || [], data.secret, data.stores || [], data.save);
     autoName(tab, certs);
     if (data.stores?.some((s) => s.status === "warn") && !tab.password.value && tab === active) tab.password.focus();
   } catch (err) {
@@ -383,18 +385,126 @@ function linkContent(c) {
   return s;
 }
 
-function render(tab, certs, keys = [], secret = null, stores = []) {
+function render(tab, certs, keys = [], secret = null, stores = [], save = null) {
   const results = tab.results;
   results.replaceChildren();
   // Stores that need a password have no certificates yet, but the Secret
   // and the stores still show what they hold.
   if (secret) results.append(secretSection(secret));
   if (stores.length) results.append(storeSection(stores));
-  if (!certs.length) return;
+  if (!certs.length) {
+    // Nothing to save: drop the copy of the input (and password) that
+    // "Save as PEM" would send again (Clear, an error, a refused file).
+    tab.lastRequest = null;
+    return;
+  }
 
   if (keys.length) results.append(keySection(keys));
+  if (save) results.append(saveSection(tab, save));
   results.append(summarySection(certs));
   certs.forEach((c) => results.append(certCard(c)));
+}
+
+// saveSection offers the input as PEM files named as in a Kubernetes TLS
+// Secret: tls.crt (leaf + intermediates), ca.crt (roots), and tls.key (the
+// leaf's private key) only after a warning is confirmed. Single files are
+// browser downloads; "Save all" has the local dvool write them into one
+// folder (~/.secrets unless changed).
+function saveSection(tab, save) {
+  const section = el("section", { class: "save" });
+  section.append(heading("download", "Save as PEM"));
+  const row = el("div", { class: "actions" });
+  const status = el("span", { class: "note save-status" });
+  const confirm = el("div", { class: "save-confirm" });
+  const all = el("div", { class: "save-confirm save-all-box" });
+  confirm.hidden = all.hidden = true;
+
+  const button = (cls, iconName, text, onClick, primary = true) => {
+    const b = el("button", { class: (primary ? "primary" : "ghost") + " small " + cls, type: "button" });
+    b.append(icon(iconName, 13), document.createTextNode(text));
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const open = (box) => {
+    confirm.hidden = box !== confirm;
+    all.hidden = box !== all;
+    if (box === all) dir.focus();
+  };
+  const count = (n) => ` (${n} certificate${n === 1 ? "" : "s"})`;
+  if (save.tlsCrt) row.append(button("save-tls-crt", "download", "tls.crt" + count(save.tlsCrt), () => download(tab, "tls.crt", status)));
+  if (save.caCrt) row.append(button("save-ca-crt", "download", "ca.crt" + count(save.caCrt), () => download(tab, "ca.crt", status)));
+  if (save.key) row.append(button("save-tls-key", "key", "tls.key", () => open(confirm)));
+  row.append(button("save-all", "folder", "Save all…", () => open(all)));
+  row.append(status);
+
+  confirm.append(el("p", {}, "tls.key holds the private key, unencrypted: anyone who gets the file can use the certificate. Save it?"));
+  confirm.append(button("save-key-yes", "key", "Save key", () => {
+    confirm.hidden = true;
+    download(tab, "tls.key", status);
+  }));
+  confirm.append(button("save-key-no", "clear", "Cancel", () => (confirm.hidden = true), false));
+
+  const names = ["tls.crt", "ca.crt", "tls.key"].filter((n, k) => [save.tlsCrt, save.caCrt, save.key][k]);
+  const dir = el("input", { class: "save-dir", type: "text", spellcheck: "false", "aria-label": "Folder" });
+  dir.value = "~/.secrets";
+  all.append(el("p", {}, `Save ${names.join(", ")} into the folder` +
+    (save.key ? " — tls.key holds the private key, unencrypted (readable by you only):" : ":")));
+  all.append(dir);
+  const saveAll = () => {
+    all.hidden = true;
+    saveToFolder(tab, dir.value, save.key, status);
+  };
+  dir.addEventListener("keydown", (e) => e.key === "Enter" && saveAll());
+  all.append(button("save-all-yes", "folder", "Save", saveAll));
+  all.append(button("save-all-no", "clear", "Cancel", () => (all.hidden = true), false));
+  section.append(row, confirm, all);
+  return section;
+}
+
+// saveToFolder has the local dvool write the files of the last decoded
+// input into dir; nothing is overwritten.
+async function saveToFolder(tab, dir, withKey, status) {
+  status.textContent = "";
+  try {
+    const res = await fetch("/api/cerxplorer/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...tab.lastRequest, key: withKey || undefined, dir }),
+    });
+    const r = await res.json();
+    const done = r.files?.length ? `Saved ${r.files.join(", ")} in ${r.dir}` : "";
+    status.textContent = r.error ? [done, "Not saved: " + r.error].filter(Boolean).join("; ") : done;
+  } catch (err) {
+    status.textContent = "Not saved: " + err.message;
+  }
+}
+
+// download asks the backend for the files of the last decoded input (the
+// key only for tls.key) and saves one as a browser download.
+async function download(tab, name, status) {
+  status.textContent = "";
+  try {
+    const res = await fetch("/api/cerxplorer/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...tab.lastRequest, key: name === "tls.key" || undefined }),
+    });
+    const files = await res.json();
+    const text = files[name];
+    if (!text) {
+      status.textContent = "Not saved: " + (files.error || name + " is empty");
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: "application/x-pem-file" }));
+    const a = el("a", { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = "Downloaded " + name;
+  } catch (err) {
+    status.textContent = "Not saved: " + err.message;
+  }
 }
 
 function summarySection(certs) {

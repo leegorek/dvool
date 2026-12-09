@@ -297,3 +297,31 @@ details.pem pre {
 }
 
 .tab-add { flex: none; margin: 0 0 4px 4px; font-size: 15px; line-height: 1; }
+
+/* ---------- save as PEM ---------- */
+
+/* The warning before the private key is saved. */
+.save-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--warn);
+  border-radius: 8px;
+  background: var(--warn-bg);
+}
+.save-confirm p { margin: 0; flex: 1 1 260px; color: var(--warn); }
+.save-dir {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.save-dir:focus { outline: 2px solid var(--accent); outline-offset: -1px; }

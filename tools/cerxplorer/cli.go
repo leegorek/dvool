@@ -28,10 +28,10 @@ var Readme string
 const passwordEnv = "CERXPLORER_PASSWORD"
 
 // usageLine is the one-line synopsis shown in the help and on usage errors.
-const usageLine = "dvool cerxplorer [-v] [-json] [-check] [file]"
+const usageLine = "dvool cerxplorer [-v] [-json] [-check] [-out dir [-key]] [file]"
 
 // Run is the command line entry point: `dvool cerxplorer [-v] [-json]
-// [-check] [file]`. It reads the file, or stdin when no file (or "-") is given, parses
+// [-check] [-out dir [-key]] [file]`. It reads the file, or stdin when no file (or "-") is given, parses
 // it like the web UI does and prints the result to stdout. Text output is
 // coloured when stdout is a terminal and NO_COLOR is not set. -h prints the
 // help page built from README.md.
@@ -44,6 +44,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	asJSON := fs.Bool("json", false, "print the full result as JSON (same as the API)")
 	verbose := fs.Bool("v", false, "also print the main fields of each certificate (names, SANs, serial, usage, SHA-256)")
 	check := fs.Bool("check", false, "exit 1 when something is wrong: validity, chain links, keys, keystores, Secret checks")
+	out := fs.String("out", "", "save tls.crt (leaf + intermediates) and ca.crt (roots) as PEM into this folder; existing files are not overwritten")
+	withKey := fs.Bool("key", false, "with -out: also save tls.key, the leaf's private key, unencrypted (mode 0600)")
 	fs.Usage = func() {} // printed below: full help for -h, a short hint on errors
 	shortUsage := func() {
 		fmt.Fprintln(stderr, "usage:", usageLine)
@@ -59,7 +61,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	// Nothing piped in and no file: show the usage instead of waiting for
 	// typed input. An explicit "-" still reads the terminal.
-	if fs.NArg() > 1 || (fs.NArg() == 0 && isTerminal(stdin)) {
+	if fs.NArg() > 1 || (fs.NArg() == 0 && isTerminal(stdin)) || (*withKey && *out == "") {
 		shortUsage()
 		return 2
 	}
@@ -91,6 +93,24 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "cerxplorer:", clean(res.Error))
 		}
 		return 1
+	}
+	if *out != "" {
+		files := res.Files(*withKey)
+		if files.Error != "" {
+			fmt.Fprintln(stderr, "cerxplorer: nothing saved:", clean(files.Error))
+			return 1
+		}
+		saved, err := saveFiles(*out, files)
+		for _, name := range saved {
+			fmt.Fprintln(stderr, "cerxplorer: saved", name)
+		}
+		if err != nil {
+			fmt.Fprintln(stderr, "cerxplorer:", err)
+			return 1
+		}
+		if files.TLSKey != "" {
+			fmt.Fprintln(stderr, "cerxplorer: warning: tls.key holds the private key unencrypted; keep it safe")
+		}
 	}
 	if problems := res.Problems(); *check && len(problems) > 0 {
 		fmt.Fprintf(stderr, "cerxplorer: check failed, %s:\n", plural(len(problems), "problem"))

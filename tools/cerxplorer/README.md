@@ -42,6 +42,9 @@ The format is detected automatically:
   `tls.crt` / `tls.key`, and its truststore the same CAs as `ca.crt`
 - details per certificate: names, SANs, serial, key usage, fingerprints and
   more
+- on demand, PEM files named as in a Kubernetes TLS Secret: `tls.crt` (leaf
+  and intermediates), `ca.crt` (root CAs) and, after a warning, `tls.key`
+  (the leaf's private key, unencrypted)
 
 ## Command line
 
@@ -56,6 +59,7 @@ dvool cerxplorer -v chain.pem                         # + main fields per certif
 dvool cerxplorer -json chain.pem | jq '.certs[0]'     # everything, as JSON
 dvool cerxplorer -check chain.pem && echo ok          # for scripts and CI
 CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.p12  # .p12 / .pfx / .jks, alone or in a Secret
+CERXPLORER_PASSWORD=changeit dvool cerxplorer -out certs/ -key keystore.p12  # save as PEM
 ```
 
 The password for keystores (`.p12`, `.pfx`, `.jks`) comes from the
@@ -74,6 +78,11 @@ and process lists.
   truststore disagrees with `tls.crt`, `tls.key` or `ca.crt`
 - `-check` does not fail on: a certificate that expires soon, or a chain that
   stops before the root (leaf + intermediate, the usual server chain)
+- `-out DIR` saves `tls.crt` (the leaf and its intermediates) and `ca.crt`
+  (the root CAs) into the folder `DIR` (created if missing); a file with nothing to hold is left
+  out; if one of them exists, nothing is saved
+- `-key` (with `-out`) also saves `tls.key`, the leaf's private key,
+  unencrypted, readable by you only (mode 0600), with a warning
 
 ### Colours
 
@@ -92,7 +101,8 @@ There is no colour when the output is piped or `NO_COLOR` is set.
 ### Exit codes
 
 - `0` parsed (and, with `-check`, nothing wrong)
-- `1` input could not be parsed, or `-check` found problems
+- `1` input could not be parsed, `-check` found problems, or `-out` saved
+  nothing (no certificates, no key for `-key`, a file exists)
 - `2` usage error, or the file could not be read
 
 ## Web UI
@@ -111,6 +121,12 @@ There is no colour when the output is piped or `NO_COLOR` is set.
   fields and its PEM (with a Copy button)
 - status and chain link colours mean the same as on the command line
   (green fine, yellow needs attention, red wrong)
+- **Save as PEM** downloads `tls.crt` and `ca.crt`; **tls.key** (when the
+  input has the leaf's key, also inside a keystore) asks first, as the key
+  is saved unencrypted
+- **Save all…** writes all of them into one folder, `~/.secrets` unless you
+  change it (created if missing, readable by you only); existing files are
+  not overwritten
 
 ## API
 
@@ -119,8 +135,16 @@ The web UI is served at `/cerxplorer/` (source: `web/cerxplorer/`).
 `POST /api/cerxplorer/parse` with `{"input": "..."}`. The format is
 autodetected; an optional `"format": "pem" | "base64"` forces one, and an
 optional `"password"` opens keystores (`.p12`, `.pfx`, `.jks`), alone or in
-a Secret. The response is `{certs, format, keys, stores, secret, error}`,
-the same JSON that `dvool cerxplorer -json` prints.
+a Secret. The response is `{certs, format, keys, stores, secret, save, error}`,
+the same JSON that `dvool cerxplorer -json` prints; `save` says what can be
+saved as PEM (`tlsCrt` and `caCrt` counts, `key` true or false), never the
+key itself.
+
+`POST /api/cerxplorer/export` takes the same body plus `"key": true` to
+include the private key, and answers `{"tls.crt", "ca.crt", "tls.key", error}`
+with the PEM text; `tls.key` only when asked for. `POST /api/cerxplorer/save`
+takes the same body plus `"dir"` (absolute, or starting with `~`) and writes
+the files there, as `-out` does; it answers `{dir, files, error}`.
 
 The request must be sent as `Content-Type: application/json` (other types
 get 415), and the server answers only to `localhost` or an IP address, not

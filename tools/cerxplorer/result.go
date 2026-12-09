@@ -19,7 +19,10 @@ type Result struct {
 	Keys   []KeyMatch  `json:"keys,omitempty"`   // private keys found and what they match
 	Stores []StoreInfo `json:"stores,omitempty"` // keystores (PKCS#12, JKS; alone or in a Secret) and whether they opened
 	Secret *SecretInfo `json:"secret,omitempty"` // set when the input is a Kubernetes Secret
+	Save   *SaveInfo   `json:"save,omitempty"`   // what Export can write (counts only)
 	Error  string      `json:"error,omitempty"`
+
+	mat *material // certificates and private keys for Export; never in the JSON
 }
 
 // Request is one input to parse. The API takes it as its JSON body; the
@@ -90,7 +93,9 @@ func Parse(r Request) Result {
 		}
 		return Result{Format: label, Error: err.Error()}
 	}
-	return Result{Certs: Describe(certs), Format: label, Keys: CheckKeys(input, certs)}
+	res := Result{Certs: Describe(certs), Format: label, Keys: CheckKeys(input, certs), mat: newMaterial(certs, input)}
+	res.Save = res.mat.saveInfo()
+	return res
 }
 
 // ParseBytes decodes the raw contents of a file, text or binary (DER, .p7b,
@@ -257,11 +262,15 @@ func (c *collected) result(res Result) Result {
 	for i := range res.Keys {
 		res.Keys[i].Source = "tls.key"
 	}
+	var storeKeys []crypto.Signer
 	for _, k := range c.keys {
 		m := KeyMatch{Index: len(res.Keys) + 1, Source: k.source}
 		matchKey(&m, k.key, all)
 		res.Keys = append(res.Keys, m)
+		storeKeys = append(storeKeys, k.key)
 	}
+	res.mat = newMaterial(all, c.keyPEM, storeKeys...)
+	res.Save = res.mat.saveInfo()
 	return res
 }
 

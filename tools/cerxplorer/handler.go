@@ -26,30 +26,71 @@ var errTooLarge = errors.New("input is larger than 4 MiB — a certificate chain
 // Register adds the cerxplorer API routes to mux under /api/cerxplorer/.
 func Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/cerxplorer/parse", handleParse)
+	mux.HandleFunc("POST /api/cerxplorer/export", handleExport)
+	mux.HandleFunc("POST /api/cerxplorer/save", handleSave)
 }
 
 func handleParse(w http.ResponseWriter, r *http.Request) {
 	var req Request
+	if err := readRequest(w, r, &req, &req); err != nil {
+		writeJSON(w, Result{Error: err.Error()})
+		return
+	}
+	writeJSON(w, Parse(req))
+}
+
+// ExportRequest is the body of POST /api/cerxplorer/export: the input as for
+// parse, and whether to include the private key (tls.key). The UI asks for
+// it only after the user confirmed.
+type ExportRequest struct {
+	Request
+	Key bool `json:"key,omitempty"`
+}
+
+func handleExport(w http.ResponseWriter, r *http.Request) {
+	var req ExportRequest
+	if err := readRequest(w, r, &req, &req.Request); err != nil {
+		writeJSON(w, Files{Error: err.Error()})
+		return
+	}
+	writeJSON(w, Export(req.Request, req.Key))
+}
+
+// SaveRequest is the body of POST /api/cerxplorer/save: an ExportRequest
+// and the folder to write into (absolute, or starting with "~").
+type SaveRequest struct {
+	ExportRequest
+	Dir string `json:"dir"`
+}
+
+func handleSave(w http.ResponseWriter, r *http.Request) {
+	var req SaveRequest
+	if err := readRequest(w, r, &req, &req.Request); err != nil {
+		writeJSON(w, Saved{Error: err.Error()})
+		return
+	}
+	writeJSON(w, Save(req.Request, req.Key, req.Dir))
+}
+
+// readRequest decodes the JSON body into v and checks the size of its
+// input in in: at most maxInput (for binary, the decoded size).
+func readRequest(w http.ResponseWriter, r *http.Request, v any, in *Request) error {
 	body := http.MaxBytesReader(w, r.Body, maxRequest)
-	if err := json.NewDecoder(body).Decode(&req); err != nil {
+	if err := json.NewDecoder(body).Decode(v); err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			writeJSON(w, Result{Error: errTooLarge.Error()})
-			return
+			return errTooLarge
 		}
-		writeJSON(w, Result{Error: "could not read request: " + err.Error()})
-		return
+		return errors.New("could not read request: " + err.Error())
 	}
-	size := len(req.Input)
-	if req.Binary { // the file's own size: base64 without its "=" padding
-		size = base64.StdEncoding.DecodedLen(size) - (size - len(strings.TrimRight(req.Input, "=")))
+	size := len(in.Input)
+	if in.Binary { // the file's own size: base64 without its "=" padding
+		size = base64.StdEncoding.DecodedLen(size) - (size - len(strings.TrimRight(in.Input, "=")))
 	}
 	if size > maxInput {
-		writeJSON(w, Result{Error: errTooLarge.Error()})
-		return
+		return errTooLarge
 	}
-
-	writeJSON(w, Parse(req))
+	return nil
 }
 
 func writeJSON(w http.ResponseWriter, v any) {

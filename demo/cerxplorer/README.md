@@ -52,6 +52,8 @@ toggle.
 The same files work on the command line, e.g.
 `dvool cerxplorer demo/cerxplorer/local/13-k8s-secret.yaml`, or with `-check`
 on `05-expired.pem` / `16-k8s-secret-key-mismatch.yaml` to show exit code 1.
+To save the PEM files of an input, e.g. `06-chain-and-key.pem`, use
+**Save as PEM** in the UI or `dvool cerxplorer -out DIR -key FILE`.
 For the `.p12` entries, pass the password in the environment:
 `CERXPLORER_PASSWORD=demo dvool cerxplorer demo/cerxplorer/local/21-k8s-secret-java-stores.yaml`.
 
