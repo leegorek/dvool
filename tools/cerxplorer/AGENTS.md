@@ -68,6 +68,6 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - untrusted input: CLI text output passes certificate data through `clean` (no control or invisible format characters, e.g. bidi overrides, reach the terminal)
 - untrusted input: the UI renders certificate data with `textContent` only, never `innerHTML`; every string of the API reply passes `visibleText` (a `JSON.parse` reviver: invisible format characters → "?", like the CLI's `clean`)
 - CSS: status classes `ok` / `warn` / `error` are badge colours; never give a shared page element a bare status class name (the error box is `.error-box`; a global `.error` rule once restyled every red badge)
-- UI layout: check with `dev/uishot.py` (desktop + `--width 390`, light + `--dark`) before handing over; manual browser steps go to `TODO.md` "To test manually"
+- UI layout: check with `dev/uicheck.sh cerxplorer --input FILE` (desktop + phone, light + dark) before handing over; manual browser steps go to `TODO.md` "To test manually"
 - new input type or result → add a sample to `demo/cerxplorer/gen.sh` (output: `demo/cerxplorer/local/`), regenerate, and update `demo/cerxplorer/README.md`
 - badge / label text changes → update `README.md` and the demo README

@@ -49,7 +49,11 @@ sandbox). The task message names the scope.
 4. **Server.** The guard (`guard.go`) covers every route; requests with a
    foreign Host or a non-JSON body are refused; request bodies are capped;
    errors do not echo input back as HTML. Try with `curl` against a
-   locally started server on a free port, and stop it afterwards.
+   locally started server on a free port, and stop it afterwards. In the
+   sandbox each command has its own network: build, start the server in
+   the background, wait until it answers, run all `curl` calls and stop
+   it, all in one Bash command; a server from an earlier command is not
+   reachable ("connection refused" there is not a finding).
 5. **Behaviour bugs.** Results that are wrong rather than unsafe: a
    check that passes when it should fail (or the reverse), exit codes
    that disagree with the README, messages that point at the wrong cause.

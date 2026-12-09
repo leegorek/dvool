@@ -31,11 +31,11 @@ anything during a review and never commit: the user picks what goes into
    text (YAML), escaped text (JSON `\n`), CRLF, text around the data,
    duplicates, very large or many items (time it), each input format the
    README lists. Check the message is clear and the exit code right.
-5. **UI** (if the scope has one). Build, start `dvool -addr
-   127.0.0.1:8099 -no-browser` in the background (stop it with the task
-   tool afterwards; rebuild after any change, the UI is embedded). Run
-   `dev/uishot.py` on a few demo inputs: default width and `--width 390`,
-   light and `--dark`. Exit status 1 = sideways scroll or JS errors.
+5. **UI** (if the scope has one). Run `dev/uicheck.sh NAME --input FILE`
+   on a few demo inputs, as a command of its own (nothing chained before
+   or after it, or it stays in the sandbox and fails). It builds dvool,
+   starts it, runs `dev/uishot.py` desktop and phone, light and dark, and
+   stops it. Exit status 1 = sideways scroll or JS errors.
    Screenshots go to `screenshot/`; open only the ones the exit status
    or a change calls for.
 6. **Docs agree with the code.** README (brief sections are the built-in
@@ -43,7 +43,8 @@ anything during a review and never commit: the user picks what goes into
    formats or flags that changed, examples that no longer run (run them).
 7. **Dependencies.** `go list -m -u all`: outdated modules, especially
    ones GitHub's Dependabot would flag.
-8. **Deep only.** Start the `verifier` agent with the scope (tool package,
+8. **Deep only.** Ask the user first and wait for a yes (it runs long, in
+   the background); then start the `verifier` agent with the scope (tool package,
    UI dir, demo dir) and `isolation: "worktree"`, so its temporary fuzz
    tests never touch this tree. Fold its confirmed findings into the
    report; mark the ones it could not prove as such.
