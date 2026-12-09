@@ -171,6 +171,9 @@ cat leaf.pem int.pem trusted-root.pem > "$out/31-trusted-root.pem"
 # A paste cut off in the middle of the intermediate: an error, not a leaf alone.
 cat leaf.pem int.pem | head -n "$(( $(wc -l < leaf.pem) + 5 ))" > "$out/32-cut-off-chain.pem"
 
+# One byte over the 4 MiB input limit: refused before it is read.
+head -c $((4 * 1024 * 1024 + 1)) /dev/zero > "$out/33-too-large.bin"
+
 cat > "$out/14-k8s-secret.json" <<EOF
 {
     "apiVersion": "v1",

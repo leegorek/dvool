@@ -40,6 +40,7 @@ drop a file onto the cerxplorer box, or paste its text and press Decode.
 | `30-k8s-secret-ca-rotation.yaml` | CA rotation in progress: `ca.crt` holds the new root, then the old one (same name, other key). Both roots are green on their own; the intermediate is "Signed by #4" (the old root); `-check` passes. With the password `demo`, `truststore.p12 ↔ ca.crt` turns red: the truststore was not given the new root yet. |
 | `31-trusted-root.pem` | Leaf + intermediate + the root as OpenSSL `TRUSTED CERTIFICATE` (`openssl x509 -trustout`, as in Fedora / RHEL `ca-bundle.trust.crt`): read like a plain chain, trust settings ignored. |
 | `32-cut-off-chain.pem` | A paste cut off in the middle of the intermediate: "PEM block #2 is damaged or cut off"; exit code 1. |
+| `33-too-large.bin` | One byte over the 4 MiB input limit: the UI refuses it before sending and clears the old results; the CLI says "larger than 4 MiB", exit code 2. |
 
 The badge next to Decode shows what was detected and what was inside, e.g.
 `binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.
@@ -56,23 +57,18 @@ For the `.p12` entries, pass the password in the environment:
 
 ## Check after UI changes
 
-In a real browser, after `sh demo/cerxplorer/gen.sh` and a fresh `make run`:
+`dev/uicheck.sh cerxplorer` runs the behaviour checks as scenarios
+(`tools/cerxplorer/uitest/demo-*.json`, after `sh demo/cerxplorer/gen.sh`):
+keystore password box with focus, wrong password, JKS without a password,
+the password box hiding and coming back empty, Secret check rows and
+keystores, stale stores red, a file over 4 MiB refused. Left for a real
+browser, after a fresh `make run`:
 
-- `22-keystore.p12`: the password box appears with focus, the store is yellow
-  "Password needed"; `demo` + Enter turns it green and shows the chain and
-  key check; a wrong password gives red "Wrong password"
-- `24-keystore.jks` without a password: certificates show at once, the store
-  is yellow; `changeit` + Enter adds the key check
-- the password box hides for `01-valid-chain.pem` and on Clear, and is empty
-  when it comes back
-- `13-k8s-secret.yaml` with `demo`: Secret section with two green check rows
-  and `server.der` under Ignored; Keystores (2); keys from `tls.key` and
-  `keystore.p12`
-- `27-k8s-secret-stale-stores.yaml` with `demo`: both check rows red with the
-  reason; "Expired" sits on its row like "Valid"
-- a file over 4 MiB, dropped after a decode: "too large" message, nothing sent, the old results gone
-- light and dark theme, laptop and phone width: text readable, no sideways
-  scrolling outside the tables (`dev/uishot.py` pre-checks this)
+- light and dark theme, laptop and phone width: text readable, badges and
+  rows look right (e.g. in `27-k8s-secret-stale-stores.yaml` with `demo`,
+  "Expired" sits on its row like "Valid"; `dev/uicheck.sh` saves
+  `screenshot/demo-stale-stores-rows-*.png`)
+- dropping a file onto the box (the scenarios use the file dialog)
 
 ## Generating
 

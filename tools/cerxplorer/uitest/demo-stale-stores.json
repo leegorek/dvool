@@ -1,0 +1,10 @@
+{"page": "/cerxplorer/", "steps": [
+  {"file": "demo/cerxplorer/local/27-k8s-secret-stale-stores.yaml", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".panel:not([hidden]) .password", "focused": true},
+  {"type": "demo"},
+  {"key": "Enter"},
+  {"expect": ".panel:not([hidden]) .secret .badge.error", "count": 2, "note": "both check rows red"},
+  {"expect": ".panel:not([hidden]) .secret .badge.error", "contains": "holds an older certificate than tls.crt"},
+  {"screenshot": "rows", "note": "look: Expired sits on its row like Valid"}
+]}

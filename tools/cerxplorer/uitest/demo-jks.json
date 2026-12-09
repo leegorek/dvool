@@ -1,0 +1,10 @@
+{"page": "/cerxplorer/", "steps": [
+  {"upload": "demo/cerxplorer/local/24-keystore.jks", "into": ".panel:not([hidden]) .file", "note": "needs keytool when gen.sh runs"},
+  {"expect": ".panel:not([hidden]) .stores .badge.warn", "count": 1, "note": "store yellow without a password"},
+  {"expect": ".panel:not([hidden]) .cert", "count": 2, "note": "certificates show at once"},
+  {"expect": ".panel:not([hidden]) .keys", "count": 0},
+  {"type": "changeit", "into": ".panel:not([hidden]) .password"},
+  {"key": "Enter"},
+  {"expect": ".panel:not([hidden]) .stores .badge.ok", "count": 1},
+  {"expect": ".panel:not([hidden]) .keys .badge.ok", "contains": "Matches certificate #1", "note": "the password adds the key check"}
+]}

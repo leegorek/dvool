@@ -1,0 +1,9 @@
+{"page": "/cerxplorer/", "steps": [
+  {"file": "demo/cerxplorer/local/01-valid-chain.pem", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".panel:not([hidden]) .cert", "count": 3},
+  {"upload": "demo/cerxplorer/local/33-too-large.bin", "into": ".panel:not([hidden]) .file"},
+  {"expect": ".panel:not([hidden]) .error-box", "contains": "is too large", "note": "refused before sending"},
+  {"expect": ".panel:not([hidden]) .cert", "count": 0, "note": "old results cleared"},
+  {"expect": ".panel:not([hidden]) .password-row", "count": 0}
+]}
