@@ -7,6 +7,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 ### Input
 - one input box; `Parse(Request)` / `ParseBytes(data, password)` (`result.go`) hold the whole flow and return `Result`; the API handler and the CLI both call them
 - detected: Kubernetes Secret, keystore file, PEM, base64 (incl. base64-wrapped PEM), DER, PKCS#7 (`.p7b`, DER or PEM)
+- PEM blocks read with `nextPEM`: a block `pem.Decode` would skip (bad base64, no END line) is the error "PEM block #n is damaged or cut off"
 - PEM blocks: `CERTIFICATE`, `X509 CERTIFICATE`, `TRUSTED CERTIFICATE` (OpenSSL trust settings dropped by `withoutTrust`); negative serials allowed (`//go:debug x509negativeserial=1` in `main.go`; old roots in trust bundles have them)
 - `cleanPEM` runs first: unescapes `\n` from JSON output (Vault, `kubectl -o json`, Terraform), puts BEGIN / END markers on their own lines, unindents YAML (`stringData`, ConfigMaps); a `stringData` Secret is therefore read as plain PEM, without Secret info
 - files opened or dropped: text as-is, binary base64-encoded and sent with `binary: true`; text = valid UTF-8 without control characters other than tab and line breaks, leading byte order mark dropped (`isText` in Go, `decodeText` in the UI: keep them alike)

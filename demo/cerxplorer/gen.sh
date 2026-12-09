@@ -168,6 +168,9 @@ secret_yaml rotating-ca-dvool-demo-tls leaf.key rotation-ca.pem > "$out/30-k8s-s
 openssl x509 -in root.pem -trustout -addtrust serverAuth -out trusted-root.pem
 cat leaf.pem int.pem trusted-root.pem > "$out/31-trusted-root.pem"
 
+# A paste cut off in the middle of the intermediate: an error, not a leaf alone.
+cat leaf.pem int.pem | head -n "$(( $(wc -l < leaf.pem) + 5 ))" > "$out/32-cut-off-chain.pem"
+
 cat > "$out/14-k8s-secret.json" <<EOF
 {
     "apiVersion": "v1",

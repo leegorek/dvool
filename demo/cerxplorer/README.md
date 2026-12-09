@@ -39,6 +39,7 @@ drop a file onto the cerxplorer box, or paste its text and press Decode.
 | `29-vault-pki-issue.json` | Vault PKI answer (`vault write -format=json pki/issue/…`): PEM in JSON strings with `\n` escapes. Leaf, intermediate (as issuer and again in `ca_chain`, as Vault sends it: yellow "Same certificate as #3 — listed twice"), root; key matches #1; `-check` passes. |
 | `30-k8s-secret-ca-rotation.yaml` | CA rotation in progress: `ca.crt` holds the new root, then the old one (same name, other key). Both roots are green on their own; the intermediate is "Signed by #4" (the old root); `-check` passes. With the password `demo`, `truststore.p12 ↔ ca.crt` turns red: the truststore was not given the new root yet. |
 | `31-trusted-root.pem` | Leaf + intermediate + the root as OpenSSL `TRUSTED CERTIFICATE` (`openssl x509 -trustout`, as in Fedora / RHEL `ca-bundle.trust.crt`): read like a plain chain, trust settings ignored. |
+| `32-cut-off-chain.pem` | A paste cut off in the middle of the intermediate: "PEM block #2 is damaged or cut off"; exit code 1. |
 
 The badge next to Decode shows what was detected and what was inside, e.g.
 `binary file → PKCS#7 bundle` or `PEM · 3× CERTIFICATE, 1× PRIVATE KEY`.

@@ -24,7 +24,9 @@ func TestParsePEMChain(t *testing.T) {
 		{"other blocks skipped", csr + c.leafPEM + c.leafKeyPEM, []string{"leaf.test"}, ""},
 		{"PKCS#7 block expanded", p7, []string{"leaf.test", "Test Root CA"}, ""},
 		{"only other blocks", csr + c.leafKeyPEM, nil, "no certificates found (input contained CERTIFICATE REQUEST, PRIVATE KEY)"},
-		{"no complete block", "-----BEGIN CERTIFICATE-----\nAAAA", nil, "no valid PEM blocks found"},
+		{"no complete block", "-----BEGIN CERTIFICATE-----\nAAAA", nil, "PEM block #1 is damaged or cut off"},
+		{"cut off after a good block", c.leafPEM + c.rootPEM[:len(c.rootPEM)/2], nil, "PEM block #2 is damaged or cut off"},
+		{"bad base64 before a good block", strings.Replace(c.leafPEM, "\n", "\n!!!!\n", 2) + c.rootPEM, nil, "PEM block #1 is damaged or cut off"},
 		{"broken certificate", c.leafPEM + broken, nil, "PEM block #2"},
 	}
 	for _, tt := range tests {

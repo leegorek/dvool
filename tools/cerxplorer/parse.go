@@ -1,6 +1,7 @@
 package cerxplorer
 
 import (
+	"bytes"
 	"crypto/x509"
 	"encoding/asn1"
 	"encoding/base64"
@@ -37,11 +38,14 @@ func ParsePEMChain(in string) ([]*x509.Certificate, error) {
 
 	rest := []byte(in)
 	for {
-		var b *pem.Block
-		b, rest = pem.Decode(rest)
+		b, next, err := nextPEM(rest, block+1)
+		if err != nil {
+			return nil, err
+		}
 		if b == nil {
 			break
 		}
+		rest = next
 		block++
 
 		switch {
@@ -76,6 +80,26 @@ func ParsePEMChain(in string) ([]*x509.Certificate, error) {
 			"-----BEGIN CERTIFICATE----- … -----END CERTIFICATE----- section")
 	}
 	return certs, nil
+}
+
+// pemBegin starts every PEM block.
+var pemBegin = []byte("-----BEGIN")
+
+// nextPEM decodes the PEM block at the next BEGIN line of rest and returns it
+// with the text after it; nil when rest has no BEGIN line. pem.Decode skips a
+// block it cannot read (bad base64, END missing), so a damaged or cut-off
+// block would vanish without a word: nextPEM reports it as block #n instead.
+func nextPEM(rest []byte, n int) (*pem.Block, []byte, error) {
+	i := bytes.Index(rest, pemBegin)
+	if i < 0 {
+		return nil, nil, nil
+	}
+	rest = rest[i:]
+	b, after := pem.Decode(rest)
+	if b == nil || bytes.Contains(rest[len(pemBegin):len(rest)-len(after)], pemBegin) {
+		return nil, nil, fmt.Errorf("PEM block #%d is damaged or cut off", n)
+	}
+	return b, after, nil
 }
 
 // ParseBase64Chain reads certificates from base64-encoded input. The usual

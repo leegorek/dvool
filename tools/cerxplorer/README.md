@@ -147,7 +147,9 @@ them directly.
 **PEM chain** — one or more `-----BEGIN CERTIFICATE-----` blocks. `PKCS7`
 blocks are expanded into the certificates they carry. Other block types
 (private keys, CSRs) in the same paste are ignored rather than rejected, so a
-combined cert-and-key dump works unedited.
+combined cert-and-key dump works unedited. A block that cannot be read
+(damaged base64, or cut off before its `END` line) is an error, "PEM block #n
+is damaged or cut off", rather than left out.
 
 **Base64-encoded chain** — primarily a whole PEM chain encoded as one line,
 which is how a certificate is stored in a Kubernetes TLS secret. Paste the
