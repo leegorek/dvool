@@ -8,6 +8,7 @@
   },
   "sandbox": {
     "enabled": true,
+    "excludedCommands": ["dev/uicheck.sh*"],
     "allowUnsandboxedCommands": false
   }
 }

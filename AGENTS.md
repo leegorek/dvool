@@ -37,6 +37,7 @@ web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored)
 dev/uishot.py        headless Chromium screenshot of a tool page with given input (layout checks)
+dev/uicheck.sh       builds + starts dvool on :8099, runs uishot desktop/phone × light/dark, stops it (runs outside the sandbox: `excludedCommands`)
 docs/                README images (`docs/<name>.png`, made with `dev/uishot.py` from demo data)
 .claude/skills/review/   `/review [tool] [deep]`: state review of dvool or one tool → numbered findings for TODO.md
 .claude/agents/verifier.md  security + bug check (secrets, untrusted input, fuzzing, UI, guard); run by `/review … deep`
@@ -95,7 +96,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - `go vet ./...` and `go build ./...` pass
 - `go test ./...` passes (parsing code should have tests)
 - docs, "Current State" and demo data updated if behaviour changed
-- UI changes: check the layout with `dev/uishot.py` (desktop and `--width 390`, light and `--dark`; no sideways scroll, no JS errors: exit status 1); screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
+- UI changes: check the layout with `dev/uicheck.sh NAME [--input FILE]` (runs `dev/uishot.py` desktop and `--width 390`, light and `--dark`; no sideways scroll, no JS errors: exit status 1); screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
 - go commands in the sandbox: prefix with `GOCACHE=${TMPDIR:-/tmp}/gocache` (`TMPDIR` may be unset)
 
 ## Working Notes (keep context small)

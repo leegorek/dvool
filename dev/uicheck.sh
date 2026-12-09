@@ -1,0 +1,38 @@
+#!/bin/sh
+# UI layout check in one command: builds dvool, starts it on 127.0.0.1:8099,
+# runs dev/uishot.py at desktop and phone width (390), light and dark, then
+# stops dvool. Screenshots: screenshot/<name>-{desktop,phone}[-dark].png.
+#
+# usage: dev/uicheck.sh NAME [uishot args, e.g. --input FILE --password PW]
+#
+# Runs outside the Claude Code sandbox (Chromium needs a Unix socket):
+# `excludedCommands` in .claude/settings.json names this script.
+# Exit status 1 when any run reported errors or sideways scroll.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+[ $# -ge 1 ] || { echo "usage: dev/uicheck.sh NAME [uishot args]" >&2; exit 2; }
+name=$1
+shift
+
+pid=""
+tmp=$(mktemp -d) || exit 2
+trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; rm -rf "$tmp"' EXIT
+CGO_ENABLED=0 go build -trimpath -o "$tmp/dvool" . || exit 2
+"$tmp/dvool" -addr 127.0.0.1:8099 >/dev/null 2>&1 &
+pid=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  curl -s -o /dev/null http://127.0.0.1:8099/ && break
+  sleep 0.3
+done
+
+mkdir -p screenshot
+status=0
+for v in desktop phone desktop-dark phone-dark; do
+  args=""
+  case $v in phone*) args="--width 390" ;; esac
+  case $v in *dark) args="$args --dark" ;; esac
+  # shellcheck disable=SC2086
+  python3 dev/uishot.py "screenshot/$name-$v.png" $args "$@" >"$tmp/out" 2>&1 || status=1
+  echo "$v: $(tail -1 "$tmp/out")"
+done
+exit $status
