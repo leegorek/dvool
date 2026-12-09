@@ -4,7 +4,6 @@ Open work only: what the tool does is in `AGENTS.md` "Current State", the
 history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Next
-- small: a chain pasted twice (`cat fullchain.pem chain.pem`) says "out of order"; say the chain repeats
 - small: tab bar re-check in "To test manually" passed `dev/uicheck.sh` (2026-12-09): update that note
 - small: `dev/uicheck.sh` comment: NAME only names the screenshots; the page is `/cerxplorer/` unless `--url`
 - deps: `go-pkcs12` 0.7.4 → 0.8.0, `golang.org/x/crypto` 0.59 → 0.60

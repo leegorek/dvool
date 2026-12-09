@@ -40,7 +40,7 @@ type CertInfo struct {
 	KeyInfo    string  `json:"keyInfo"`
 	Link       string  `json:"link"`
 	LinkOK     bool    `json:"linkOk"`
-	LinkStatus string  `json:"linkStatus"` // "ok"; "warn": last of its chain with issuer missing, or listed twice in a row; "error"
+	LinkStatus string  `json:"linkStatus"` // "ok"; "warn": last of its chain with issuer missing, listed twice in a row, or followed by a repeat; "error"
 	Fields     []Field `json:"fields"`
 	PEM        string  `json:"pem"`
 	Source     string  `json:"source,omitempty"` // Secret data key it came from, e.g. "tls.crt"
@@ -122,8 +122,12 @@ func describeChain(certs []*x509.Certificate, first int) []CertInfo {
 	now := time.Now()
 
 	self := make([]bool, len(certs)) // isSelfSigned once per certificate: a signature check is slow
+	firstSeen := map[string]int{}    // DER → index of its first copy
 	for i, c := range certs {
 		self[i] = isSelfSigned(c)
+		if _, ok := firstSeen[string(c.Raw)]; !ok {
+			firstSeen[string(c.Raw)] = i
+		}
 	}
 	for i, c := range certs {
 		info := CertInfo{
@@ -143,6 +147,10 @@ func describeChain(certs []*x509.Certificate, first int) []CertInfo {
 			// Listed twice (Vault sends the intermediate as issuing_ca and
 			// again in ca_chain): odd, but no broken chain.
 			info.Link, info.LinkOK = fmt.Sprintf("Same certificate as #%d — listed twice", first+i+2), false
+			info.LinkStatus = "warn"
+		case !info.LinkOK && i+1 < len(certs) && firstSeen[string(certs[i+1].Raw)] < i:
+			// The chain again (cat fullchain.pem chain.pem): no wrong order.
+			info.Link = fmt.Sprintf("#%d repeats #%d — chain listed again", first+i+2, first+firstSeen[string(certs[i+1].Raw)]+1)
 			info.LinkStatus = "warn"
 		case info.LinkOK:
 			info.LinkStatus = "ok"

@@ -81,7 +81,8 @@ On a terminal, validity, chain link and key check are coloured:
 
 - green: fine
 - yellow: needs attention (expires within 30 days, chain stops before the
-  root, the same certificate listed twice in a row, encrypted key that
+  root, the same certificate listed twice in a row or the chain listed
+  again, encrypted key that
   cannot be checked, keystore that needs a password, a Secret's keystore
   without a `tls.crt` intermediate or truststore with an extra CA)
 - red: wrong
@@ -251,7 +252,9 @@ may not sign certificates, its name does not match, or the signature does
 not verify. Roots one after another (a CA bundle, or a `ca.crt` with the old
 and the new root during a CA rotation) are fine, and the certificate before
 them may be signed by any of them. The same certificate twice in a row (as
-Vault sends its intermediate) is yellow "listed twice", not broken.
+Vault sends its intermediate) is yellow "listed twice", not broken, and so
+is the whole chain pasted again (`cat fullchain.pem chain.pem`): "#4 repeats
+#1 — chain listed again".
 
 Certificates are classified by what they are (self-signed root, intermediate
 CA, end-entity, self-signed end-entity) rather than by their position, so a

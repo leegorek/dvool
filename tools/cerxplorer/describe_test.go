@@ -418,3 +418,24 @@ func TestDescribeChainsCrossBudget(t *testing.T) {
 		t.Errorf("last chain: %q, want %q", got, issuerNotSearched)
 	}
 }
+
+// The whole chain twice (cat fullchain.pem chain.pem): the root before the
+// second copy says the chain repeats, yellow, not "out of order".
+func TestDescribeRepeatedChain(t *testing.T) {
+	c := validChain(t)
+	var certs []*x509.Certificate
+	for _, der := range [][]byte{c.leafDER, c.rootDER, c.leafDER, c.rootDER} {
+		cert, err := x509.ParseCertificate(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		certs = append(certs, cert)
+	}
+	got := Describe(certs)
+	if got[1].Link != "#3 repeats #1 — chain listed again" || got[1].LinkStatus != "warn" {
+		t.Errorf("repeat: %q (%s)", got[1].Link, got[1].LinkStatus)
+	}
+	if p := (Result{Certs: got}).Problems(); len(p) != 0 {
+		t.Errorf("problems = %v, want none", p)
+	}
+}
