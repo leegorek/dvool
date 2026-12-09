@@ -44,6 +44,7 @@ dev/uicheck.sh       builds + starts dvool on :8099, runs uishot desktop/phone �
 docs/                README images (`docs/<name>.png`, made with `dev/uishot.py` from demo data)
 .claude/skills/review/   `/review [tool] [deep]`: state review of dvool or one tool → numbered findings for TODO.md
 .claude/agents/verifier.md  security + bug check (secrets, untrusted input, fuzzing, UI, guard); run by `/review … deep`
+.claude/agents/tester.md    checks a tool works as its README says (DoD, demos, README examples, `dev/uicheck.sh`); model sonnet; run after a feature
 API routes           /api/<name>/...
 ```
 
@@ -83,7 +84,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - reviews: `/review <tool>` (or `/review` for the shell); add `deep` for the `verifier` agent (security and bugs, in a worktree); findings go to the backlog only when the user says so
 - a backlog holds open work only (Next, To test manually, Ideas); no Done list: "Current State" in `AGENTS.md` says what exists, `git log` says what changed
 - one backlog item per request; implement, pass Definition of Done, update "Current State" (written as what is, not what changed), then remove the item in the feature's commit
-- after a feature: update the tool's "Current State" in its `AGENTS.md`, its `README.md`, and demo data if behaviour changed
+- after a feature: run the `tester` agent on the tool (name the feature); update the tool's "Current State" in its `AGENTS.md`, its `README.md`, and demo data if behaviour changed
 - UI changes that need a real browser: add the steps to "To test manually"; remove them once the user confirms
 - one commit per feature, on `main` (branches + PRs once there is a remote)
 
