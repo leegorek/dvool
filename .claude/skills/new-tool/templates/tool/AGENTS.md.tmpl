@@ -1,0 +1,24 @@
+# __NAME__ — __TITLE__
+
+User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/__NAME__/` (`gen.sh`).
+
+## Current State
+
+<!-- SCAFFOLD: describe what is, not what changed; replace once the tool does its real work. -->
+
+### Core (`__NAME__.go`)
+- `Process(Request)` holds the whole flow and returns `Result`; the API handler and the CLI both call it
+- placeholder: counts lines, words and bytes; empty input is an error
+
+### CLI and API
+- `dvool __NAME__ [-json] [file | -]` (`cli.go`, `Run`): reads the file or stdin (at most `maxInput` 1 MiB); exit 1 on bad input, 2 on usage errors
+- API: `POST /api/__NAME__/run` `{input}` → `Result`; body capped at `maxRequest` (1 MiB)
+
+### UI (`web/__NAME__/`)
+- form: Input textarea, Run (Ctrl+Enter) and Clear; result in `#results`, errors in `#error`
+
+## Rules
+- new behaviour goes into `Process`, never into the handler or the CLI
+- untrusted input: shown with `textContent` only in the UI
+- UI help: Help button (shared `web/help.js`), text from `Readme` via `GET /api/__NAME__/help`; CLI `-h` from the README (`printHelp`); new flag → `usageLine`, README "Command line" (`TestReadmeMentionsFlags` checks both)
+- UI layout: `dev/uicheck.sh __NAME__` (scenarios in `uitest/`)

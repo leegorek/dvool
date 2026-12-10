@@ -1,0 +1,98 @@
+package __NAME__
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/leegorek/dvool/internal/help"
+)
+
+// SCAFFOLD: replace with tests of the tool's real parsing and output.
+func TestProcess(t *testing.T) {
+	res := Process(Request{Input: "  one two\nthree  \n"})
+	if res.Error != "" || res.Lines != 2 || res.Words != 3 || res.Bytes != 13 {
+		t.Errorf("Process = %+v", res)
+	}
+	if res := Process(Request{Input: " \n "}); res.Error == "" {
+		t.Error("empty input: want an error")
+	}
+}
+
+func run(stdin string, args ...string) (code int, stdout, stderr string) {
+	var out, errOut bytes.Buffer
+	code = Run(args, strings.NewReader(stdin), &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+func TestRun(t *testing.T) {
+	if code, stdout, _ := run("a b\nc", "-"); code != 0 || !strings.Contains(stdout, "2 lines, 3 words") {
+		t.Errorf("stdin = %d, %q", code, stdout)
+	}
+	if code, _, stderr := run(""); code != 1 || !strings.Contains(stderr, "no input") {
+		t.Errorf("empty = %d, %q", code, stderr)
+	}
+	if code, _, _ := run("", "a", "b"); code != 2 {
+		t.Errorf("two files = %d; want 2", code)
+	}
+	code, stdout, _ := run("x", "-json")
+	var res Result
+	if err := json.Unmarshal([]byte(stdout), &res); code != 0 || err != nil || res.Words != 1 {
+		t.Errorf("-json = %d, %v:\n%s", code, err, stdout)
+	}
+}
+
+// TestReadmeMentionsFlags: the README has the sections the help is built
+// from, and its "Command line" section and usageLine mention every flag.
+func TestReadmeMentionsFlags(t *testing.T) {
+	for _, name := range help.Required {
+		if help.Section(Readme, name) == "" {
+			t.Errorf("README.md has no %q section", name)
+		}
+	}
+	_, stdout, _ := run("", "-h")
+	cmd := help.Section(Readme, help.CommandLine)
+	n := 0
+	for _, line := range strings.Split(stdout, "\n") {
+		f, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+		if !strings.HasPrefix(f, "-") || len(f) < 2 {
+			continue
+		}
+		n++
+		if !strings.Contains(cmd, "`"+f) {
+			t.Errorf("README Command line does not mention %s", f)
+		}
+		if !strings.Contains(usageLine, f) {
+			t.Errorf("usageLine does not mention %s", f)
+		}
+	}
+	if n == 0 {
+		t.Error("found no flags in -h")
+	}
+}
+
+func TestHandler(t *testing.T) {
+	mux := http.NewServeMux()
+	Register(mux)
+	post := func(body string) Result {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("POST", "/api/__NAME__/run", strings.NewReader(body)))
+		var res Result
+		if err := json.Unmarshal(rec.Body.Bytes(), &res); err != nil {
+			t.Fatalf("reply %q: %v", rec.Body.String(), err)
+		}
+		return res
+	}
+	if res := post(`{"input":"a b"}`); res.Error != "" || res.Words != 2 {
+		t.Errorf("run: %+v", res)
+	}
+	if res := post(`{"input":`); !strings.HasPrefix(res.Error, "could not read request") {
+		t.Errorf("bad JSON: %q", res.Error)
+	}
+	if res := post(`{"input":"` + strings.Repeat("a", maxRequest) + `"}`); !strings.HasPrefix(res.Error, "could not read request") {
+		t.Errorf("too large: %q", res.Error)
+	}
+}

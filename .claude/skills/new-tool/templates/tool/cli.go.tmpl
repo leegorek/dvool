@@ -1,0 +1,113 @@
+package __NAME__
+
+import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/leegorek/dvool/internal/help"
+)
+
+// Readme is the tool's README.md: the single source of its description. The
+// built-in help (-h, and the Help panel in the web UI) is made of its brief
+// sections.
+//
+//go:embed README.md
+var Readme string
+
+// usageLine is the one-line synopsis shown in the help and on usage errors.
+const usageLine = "dvool __NAME__ [-json] [file | -]"
+
+// maxInput caps what the command line reads, like the API's maxRequest.
+const maxInput = 1 << 20
+
+// Run is the command line entry point: `dvool __NAME__ [flags] [file]`. It
+// processes the file (or stdin) like the web UI does and prints the result
+// to stdout; -h prints the help page built from README.md.
+//
+// Exit code: 0 on success, 1 when the input is wrong, 2 on a usage error.
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("__NAME__", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	asJSON := fs.Bool("json", false, "print the full result as JSON (same as the API)")
+	fs.Usage = func() {} // printed below: full help for -h, a short hint on errors
+	shortUsage := func() {
+		fmt.Fprintln(stderr, "usage:", usageLine)
+		fmt.Fprintln(stderr, "run \"dvool __NAME__ -h\" for help")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			printHelp(stdout, fs)
+			return 0
+		}
+		shortUsage()
+		return 2
+	}
+	if fs.NArg() > 1 {
+		shortUsage()
+		return 2
+	}
+
+	in := stdin
+	if name := fs.Arg(0); name != "" && name != "-" {
+		f, err := os.Open(name)
+		if err != nil {
+			fmt.Fprintln(stderr, "__NAME__:", err)
+			return 1
+		}
+		defer f.Close()
+		in = f
+	}
+	data, err := io.ReadAll(io.LimitReader(in, maxInput+1))
+	if err != nil {
+		fmt.Fprintln(stderr, "__NAME__:", err)
+		return 1
+	}
+	if len(data) > maxInput {
+		fmt.Fprintf(stderr, "__NAME__: input larger than %d bytes\n", maxInput)
+		return 1
+	}
+
+	res := Process(Request{Input: string(data)})
+	if *asJSON {
+		enc := json.NewEncoder(stdout)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(res); err != nil {
+			fmt.Fprintln(stderr, "__NAME__:", err)
+			return 2
+		}
+	}
+	if res.Error != "" {
+		if !*asJSON {
+			fmt.Fprintln(stderr, "__NAME__:", res.Error)
+		}
+		return 1
+	}
+	if !*asJSON {
+		// SCAFFOLD: print the tool's real result.
+		fmt.Fprintf(stdout, "%d lines, %d words, %d bytes\n", res.Lines, res.Words, res.Bytes)
+	}
+	return 0
+}
+
+// printHelp writes the help page: the README's intro, the usage with the
+// flags, then its brief sections.
+func printHelp(w io.Writer, fs *flag.FlagSet) {
+	fmt.Fprint(w, help.Text(help.Intro(Readme)))
+
+	var usage strings.Builder
+	usage.WriteString(usageLine + "\n\n")
+	fs.VisitAll(func(f *flag.Flag) {
+		fmt.Fprintf(&usage, "%-9s %s\n", "-"+f.Name, f.Usage)
+	})
+	fmt.Fprint(w, help.Block("Usage", usage.String()))
+
+	for _, name := range []string{help.Input, help.Output, help.CommandLine} {
+		fmt.Fprint(w, help.Block(name, help.Text(help.Section(Readme, name))))
+	}
+}

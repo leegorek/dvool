@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__NAME__ — dvool</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+
+  <main>
+    <h1>__NAME__</h1>
+    <p class="sub">__DESC_HTML__</p>
+
+    <form class="pane" id="form" autocomplete="off">
+      <label for="input">Input</label>
+      <p class="hint">Paste or type text. See Help for details.</p>
+      <textarea id="input" spellcheck="false" autofocus></textarea>
+      <div class="actions">
+        <button class="primary" id="run" type="submit">Run</button>
+        <button class="ghost" id="clear" type="button">Clear</button>
+        <span class="note">Ctrl+Enter to run</span>
+      </div>
+    </form>
+
+    <div class="error-box" id="error" hidden></div>
+    <section class="results" id="results"></section>
+  </main>
+</div>
+
+<script src="/icons.js"></script>
+<script src="/nav.js"></script>
+<script src="/help.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

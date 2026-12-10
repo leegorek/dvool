@@ -1,0 +1,47 @@
+// Package __NAME__ is the dvool tool "__TITLE__".
+//
+// __DESC__
+package __NAME__
+
+import (
+	"errors"
+	"strings"
+)
+
+// Request is one run of the tool: the text the user gave.
+type Request struct {
+	// Input is the text to process.
+	Input string `json:"input"`
+}
+
+// Result is what the tool found in the input.
+// SCAFFOLD: replace these placeholder fields with the tool's real output.
+type Result struct {
+	Lines int    `json:"lines"`
+	Words int    `json:"words"`
+	Bytes int    `json:"bytes"`
+	Error string `json:"error,omitempty"`
+}
+
+// Process holds the whole flow; the API handler and the CLI both call it.
+// SCAFFOLD: replace the counting with the tool's real work.
+func Process(r Request) Result {
+	in, err := parseInput(r.Input)
+	if err != nil {
+		return Result{Error: err.Error()}
+	}
+	return Result{
+		Lines: strings.Count(in, "\n") + 1,
+		Words: len(strings.Fields(in)),
+		Bytes: len(in),
+	}
+}
+
+// parseInput checks the input and returns it without surrounding blanks.
+func parseInput(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", errors.New("no input: paste or type some text")
+	}
+	return s, nil
+}
