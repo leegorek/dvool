@@ -124,6 +124,9 @@ extra CAs `extra CA`.
 
 - STARTTLS only for SMTP, IMAP, POP3, FTP, LDAP and PostgreSQL (not MySQL,
   XMPP or others)
+- no SSL 3.0 and only the cipher suites Go implements: a server that accepts
+  nothing newer closes the connection during the handshake, shown as "the
+  server closed the connection"
 - no list of every protocol version and cipher the server accepts: it makes
   one handshake and shows what was negotiated
 - no client certificate: dvool never sends one. A server that requires one

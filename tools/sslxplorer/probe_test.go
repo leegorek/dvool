@@ -435,3 +435,40 @@ func TestProbeDNS(t *testing.T) {
 		t.Errorf("bad DNS server: error %q", res.Error)
 	}
 }
+
+// TestDialErrors: with several addresses each failure is listed; with one,
+// Go's error is kept.
+func TestDialErrors(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err := dial(ctx, []string{"127.0.0.1:1", "127.0.0.1:2"})
+	want := "127.0.0.1:1: connect: connection refused; 127.0.0.1:2: connect: connection refused"
+	if err == nil || err.Error() != want {
+		t.Errorf("two addresses: %v; want %q", err, want)
+	}
+	if _, err := dial(ctx, []string{"127.0.0.1:1"}); err == nil || !strings.Contains(err.Error(), "dial tcp 127.0.0.1:1") {
+		t.Errorf("one address: %v", err)
+	}
+}
+
+// TestProbeHandshakeEOF: a server that reads the ClientHello and closes
+// gets an explanation instead of a bare EOF.
+func TestProbeHandshakeEOF(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		c.Read(make([]byte, 4096))
+		c.Close()
+	}()
+	res := Probe(context.Background(), Request{Target: ln.Addr().String()})
+	if want := "TLS handshake failed: the server closed the connection"; !strings.HasPrefix(res.Error, want) {
+		t.Errorf("error %q; want it to start with %q", res.Error, want)
+	}
+}

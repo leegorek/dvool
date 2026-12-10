@@ -296,7 +296,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	if err != nil && (asked == nil || len(res.sent) == 0) {
 		// A refusal for want of a client certificate is the client
 		// certificate check's warning, not an error: the chain was sent.
-		res.Error = "TLS handshake failed: " + dialError(err)
+		res.Error = "TLS handshake failed: " + handshakeError(err)
 		if asked != nil {
 			res.Error = "TLS handshake failed: the server requires a client certificate (" + dialError(err) + ")"
 		}
@@ -470,10 +470,12 @@ func protocolCheck(v uint16) cerxplorer.Check {
 
 // dial connects to the first of addrs that answers. Like net.Dialer with
 // several addresses, each attempt gets an equal share of the time left, so
-// one that hangs does not use up the timeout.
+// one that hangs does not use up the timeout. When several fail, the error
+// lists each address with its reason.
 func dial(ctx context.Context, addrs []string) (net.Conn, error) {
 	var d net.Dialer
 	var err error
+	var failed []string
 	for i, a := range addrs {
 		actx := ctx
 		if dl, ok := ctx.Deadline(); ok && i < len(addrs)-1 {
@@ -485,11 +487,30 @@ func dial(ctx context.Context, addrs []string) (net.Conn, error) {
 		if c, err = d.DialContext(actx, "tcp", a); err == nil {
 			return c, nil
 		}
+		failed = append(failed, a+": "+shortDialError(err))
 		if ctx.Err() != nil {
 			break
 		}
 	}
+	if len(failed) > 1 {
+		// Each address failed on its own: say why for each, not only the
+		// last (e.g. IPv4 timed out, then IPv6 is unreachable).
+		return nil, errors.New(strings.Join(failed, "; "))
+	}
 	return nil, err
+}
+
+// shortDialError is one address's failure: "timed out", or the system's
+// reason without Go's "dial tcp <addr>:" prefix.
+func shortDialError(err error) string {
+	if msg := dialError(err); msg == "timed out" {
+		return msg
+	}
+	var oe *net.OpError
+	if errors.As(err, &oe) && oe.Err != nil {
+		return oe.Err.Error()
+	}
+	return err.Error()
 }
 
 // parseDNS checks a DNS server given as "IP", "IP:port" or "[IPv6]:port"
@@ -555,6 +576,16 @@ func sortIPs(ips []net.IPAddr) []string {
 		out[i] = a.String()
 	}
 	return out
+}
+
+// handshakeError explains a failed handshake. A server that just closes
+// the connection (EOF) often speaks only old SSL/TLS versions or ciphers
+// that Go does not offer.
+func handshakeError(err error) string {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return "the server closed the connection (it may accept only SSL/TLS versions or ciphers that dvool does not offer)"
+	}
+	return dialError(err)
 }
 
 // dialError shortens Go's network errors: the deadline is the timeout.
