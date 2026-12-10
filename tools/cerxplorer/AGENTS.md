@@ -41,6 +41,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - `Result.Problems()` (used by `-check`): cert status error, link error, key mismatch, keystore error, Secret check error
 
 ### UI (`web/cerxplorer/`)
+- the chain table, certificate cards, badges and `el` come from the shared `web/certview.js` / `web/certview.css` (also used by sslxplorer); the rest is in `app.js` / `style.css`
 - tabs: each tab is a clone of `#tab-template` (input, password, Detected pill, error box, results) with its own state object (`seq`, `binaryText`); a reply lands only in the tab that sent it; inactive panels are `hidden`
 - tab names: `tabN` (counter, never reused); a decode with certificates renames to the first cert's `commonName`, `" (2)"`, `" (3)"` … if another tab has that name; double-click or F2 renames by hand and pins the name (`manual`); empty name → back to `tabN`; Clear resets an automatic name to `tabN`; `setName` scrolls the active tab fully into view (a longer name can push it past the bar's edge)
 - tabs: **+** adds one, × or Delete closes (not the last one); in memory only, never `localStorage` (inputs may hold keys and passwords)
@@ -68,7 +69,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - the keystore password (PKCS#12 and JKS): only passed to `openStore`; never return, store or log it (a test checks the JSON result)
 - UI help: Help button on the page (shared `web/help.js`), text from `Readme` via `GET /api/cerxplorer/help`; the input hint on the page is one line, details live in the README
 - CLI help: `-h` (or `dvool help cerxplorer`) prints `printHelp`: README intro, usage + flags from the flag set, then README sections Input, Output, Command line; `README.md` is embedded (`Readme` in `cli.go`); usage errors print only the usage line and a hint, exit 2
-- CLI `-v` (`printDetails`): after the table, one block per cert with a curated set of fields (`detailFields`: subject, issuer, valid from → to, serial hex, SANs, key usage, ext key usage, SHA-256), picked by label from `CertInfo.Fields`; empty ones skipped; everything else only in `-json`
+- CLI `-v` (`PrintDetails`): after the table, one block per cert with a curated set of fields (`detailFields`: subject, issuer, valid from → to, serial hex, SANs, key usage, ext key usage, SHA-256), picked by label from `CertInfo.Fields`; empty ones skipped; everything else only in `-json`
 - CLI colour: STATUS, CHAIN and key results are green / yellow / red (same meaning as the UI badges), header bold; only when stdout is a terminal and `NO_COLOR` is unset; never in `-json`; table padding is our own (`printTable`) so colour codes do not break alignment
 - `detailFields` picks fields by their label in `describe.go`: renaming a label there means updating it here (the `-v` test catches it)
 - behaviour change → update the brief README sections (they are the `-h` text); new flag → add it to `usageLine`, the README "Command line" section and `TestReadmeMentionsFlags`

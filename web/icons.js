@@ -10,6 +10,10 @@ const ICONS = {
   // certificate with seal (cerxplorer)
   cert: '<path d="M12 16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-1 1.7"/>' +
     '<path d="M7 8h8M7 11h4"/><circle cx="17" cy="13" r="2.6"/><path d="m15.6 15.2-.9 4.8 2.3-1.2 2.3 1.2-.9-4.8"/>',
+  // globe with a padlock (sslxplorer)
+  "globe-lock": '<path d="M20.9 11A9 9 0 1 0 11 20.9"/><path d="M3.5 9h17M3.5 15H11"/>' +
+    '<path d="M12 3a14 14 0 0 0 0 18M12 3a14 14 0 0 1 3.9 8"/>' +
+    '<rect x="14" y="16" width="7" height="5" rx="1"/><path d="M15.5 16v-1.5a2 2 0 0 1 4 0V16"/>',
   // default for a tool with no icon yet
   tool: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 9h10M7 12h6"/><path d="M9 20h6"/>',
 

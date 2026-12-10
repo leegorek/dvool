@@ -23,6 +23,7 @@ import (
 
 	"github.com/leegorek/dvool/internal/help"
 	"github.com/leegorek/dvool/tools/cerxplorer"
+	"github.com/leegorek/dvool/tools/sslxplorer"
 )
 
 //go:embed web
@@ -55,6 +56,15 @@ var tools = []Tool{
 		Register:    cerxplorer.Register,
 		Readme:      cerxplorer.Readme,
 		Run:         cerxplorer.Run,
+	},
+	{
+		Name:        "sslxplorer",
+		Slug:        "sslxplorer",
+		Description: "Connect to a TLS endpoint (host:port) and see what it presents: protocol, cipher, certificate chain, trust and name checks.",
+		Icon:        "globe-lock",
+		Register:    sslxplorer.Register,
+		Readme:      sslxplorer.Readme,
+		Run:         sslxplorer.Run,
 	},
 }
 

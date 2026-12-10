@@ -84,7 +84,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		color := useColor(stdout)
 		printText(stdout, res, color)
 		if *verbose {
-			printDetails(stdout, res, color)
+			PrintDetails(stdout, res.Certs, color)
 		}
 	}
 
@@ -271,27 +271,7 @@ func printText(w io.Writer, res Result, color bool) {
 
 	if len(res.Certs) > 0 {
 		fmt.Fprintln(w)
-		var header []cell
-		for _, h := range []string{"#", "TYPE", "CN", "KEY", "NOT AFTER", "STATUS", "CHAIN"} {
-			header = append(header, cell{h, ansiBold})
-		}
-		rows := [][]cell{header}
-		for _, c := range res.Certs {
-			cn := c.CommonName
-			if c.Source != "" {
-				cn += " (" + c.Source + ")"
-			}
-			rows = append(rows, []cell{
-				{text: fmt.Sprint(c.Index)},
-				{text: clean(c.Position)},
-				{text: clean(cn)},
-				{text: clean(c.KeyInfo)},
-				{text: clean(c.NotAfter)},
-				{clean(c.Validity), statusColor(c.Status)},
-				{clean(c.Link), statusColor(c.LinkStatus)},
-			})
-		}
-		printTable(w, rows, color)
+		PrintChain(w, res.Certs, color)
 	}
 
 	if len(res.Keys) > 0 {
@@ -310,6 +290,48 @@ func printText(w io.Writer, res Result, color bool) {
 	}
 }
 
+// PrintChain writes certs as the chain table of the text output: one row
+// per certificate with type, CN (and source), key, expiry, validity and the
+// link to the next one. With color, validity and links are green, yellow or
+// red. Certificate text passes through Clean.
+func PrintChain(w io.Writer, certs []CertInfo, color bool) {
+	var header []cell
+	for _, h := range []string{"#", "TYPE", "CN", "KEY", "NOT AFTER", "STATUS", "CHAIN"} {
+		header = append(header, cell{h, ansiBold})
+	}
+	rows := [][]cell{header}
+	for _, c := range certs {
+		cn := c.CommonName
+		if c.Source != "" {
+			cn += " (" + c.Source + ")"
+		}
+		rows = append(rows, []cell{
+			{text: fmt.Sprint(c.Index)},
+			{text: clean(c.Position)},
+			{text: clean(cn)},
+			{text: clean(c.KeyInfo)},
+			{text: clean(c.NotAfter)},
+			{clean(c.Validity), statusColor(c.Status)},
+			{clean(c.Link), statusColor(c.LinkStatus)},
+		})
+	}
+	printTable(w, rows, color)
+}
+
+// Clean makes untrusted certificate text safe for a terminal (see clean).
+func Clean(s string) string { return clean(s) }
+
+// UseColor reports whether w is a terminal that wants colour (see useColor).
+func UseColor(w io.Writer) bool { return useColor(w) }
+
+// Paint colours text by status ("ok", "warn", "error") when color is set.
+func Paint(status, text string, color bool) string {
+	if c := statusColor(status); color && c != "" {
+		return c + text + ansiReset
+	}
+	return text
+}
+
 // detailFields are the certificate fields -v prints: the ones worth reading
 // in a terminal. Each row joins the values of one or more Field labels from
 // Describe; everything else is left to -json.
@@ -325,11 +347,11 @@ var detailFields = []struct {
 	{"SHA-256", []string{"SHA-256 fingerprint"}},
 }
 
-// printDetails writes one block per certificate with its main fields, in
+// PrintDetails writes one block per certificate with its main fields, in
 // the order of detailFields plus the validity window and the serial number.
 // Fields a certificate does not have are skipped.
-func printDetails(w io.Writer, res Result, color bool) {
-	for _, c := range res.Certs {
+func PrintDetails(w io.Writer, certs []CertInfo, color bool) {
+	for _, c := range certs {
 		values := map[string][]string{}
 		for _, f := range c.Fields {
 			values[f.Label] = f.Values
