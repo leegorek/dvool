@@ -28,7 +28,7 @@ import (
 var Readme string
 
 // usageLine is the one-line synopsis shown in the help and on usage errors.
-const usageLine = "dvool sslxplorer [-sni name] [-dns ip[:port]] [-ca file] [-timeout 10s] [-v] [-json | -pem] [-check] host[:port]"
+const usageLine = "dvool sslxplorer [-sni name] [-dns ip[:port]] [-ca file] [-starttls proto] [-timeout 10s] [-v] [-json | -pem] [-check] host[:port]"
 
 // Run is the command line entry point: `dvool sslxplorer [flags]
 // host[:port]`. It probes the target like the web UI does and prints the
@@ -42,6 +42,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	sni := fs.String("sni", "", "server name to send and check the certificate against (default: the target's host)")
 	dns := fs.String("dns", "", "DNS server (IP or IP:port) that resolves the host (default: this system's resolver)")
 	caFile := fs.String("ca", "", "file with extra CA certificates to trust besides the system's (PEM, DER, PKCS#7)")
+	starttls := fs.String("starttls", startAuto, "protocol before the TLS handshake: auto (by port), none, "+strings.Join(StartTLSProtocols, ", "))
 	timeout := fs.Duration("timeout", defaultTimeout, "time allowed for resolving, connecting and the handshake (at most 30s)")
 	verbose := fs.Bool("v", false, "also print the main fields of each certificate (names, SANs, serial, usage, SHA-256)")
 	asJSON := fs.Bool("json", false, "print the full result as JSON (same as the API)")
@@ -76,7 +77,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	secs := int((*timeout + time.Second - 1) / time.Second) // whole seconds, rounded up
-	res := Probe(context.Background(), Request{Target: fs.Arg(0), SNI: *sni, DNS: *dns, CA: ca, TimeoutSec: secs})
+	res := Probe(context.Background(), Request{Target: fs.Arg(0), SNI: *sni, DNS: *dns, CA: ca, StartTLS: *starttls, TimeoutSec: secs})
 
 	switch {
 	case *asJSON:
@@ -161,6 +162,9 @@ func printText(w io.Writer, res Result, color bool) {
 	} else {
 		conn += " (no SNI)"
 	}
+	if res.StartTLS != "" {
+		conn += ", STARTTLS " + res.StartTLS
+	}
 	fmt.Fprintln(w, cerxplorer.Clean(conn))
 	if res.Protocol == "" {
 		return // the handshake failed
@@ -206,7 +210,7 @@ func printHelp(w io.Writer, fs *flag.FlagSet) {
 	var usage strings.Builder
 	usage.WriteString(usageLine + "\n\n")
 	fs.VisitAll(func(f *flag.Flag) {
-		fmt.Fprintf(&usage, "%-9s %s\n", "-"+f.Name, f.Usage)
+		fmt.Fprintf(&usage, "%-10s %s\n", "-"+f.Name, f.Usage)
 	})
 	fmt.Fprint(w, help.Block("Usage", usage.String()))
 

@@ -22,15 +22,15 @@ import (
 
 func TestParseTarget(t *testing.T) {
 	for _, tc := range []struct{ in, host, port string }{
-		{"example.com", "example.com", "443"},
+		{"example.com", "example.com", ""},
 		{" example.com:8443 ", "example.com", "8443"},
-		{"https://example.com/path?q=1", "example.com", "443"},
+		{"https://example.com/path?q=1", "example.com", ""},
 		{"https://example.com:9443/", "example.com", "9443"},
-		{"example.com/path", "example.com", "443"},
-		{"192.0.2.1", "192.0.2.1", "443"},
+		{"example.com/path", "example.com", ""},
+		{"192.0.2.1", "192.0.2.1", ""},
 		{"192.0.2.1:636", "192.0.2.1", "636"},
-		{"2001:db8::1", "2001:db8::1", "443"},
-		{"[2001:db8::1]", "2001:db8::1", "443"},
+		{"2001:db8::1", "2001:db8::1", ""},
+		{"[2001:db8::1]", "2001:db8::1", ""},
 		{"[2001:db8::1]:8443", "2001:db8::1", "8443"},
 	} {
 		host, port, err := parseTarget(tc.in)

@@ -50,6 +50,10 @@ type Request struct {
 	// store, for this probe only: PEM, base64 DER or a PKCS#7 bundle, as
 	// cerxplorer reads them.
 	CA string `json:"ca,omitempty"`
+	// StartTLS is the plain-text protocol to speak before the TLS handshake:
+	// smtp, imap, pop3, ftp, ldap or postgres; "none" for direct TLS; empty
+	// or "auto" picks it by port (25, 587, 143, 110, 21, 389, 5432).
+	StartTLS string `json:"starttls,omitempty"`
 }
 
 // Result is what the endpoint presented. Certs are the certificates the
@@ -61,6 +65,7 @@ type Result struct {
 	DNS         string                `json:"dns,omitempty"`      // DNS server asked (IP:port); "" = the system resolver
 	Resolved    []string              `json:"resolved,omitempty"` // addresses the host resolved to (sorted); none for an IP target
 	Address     string                `json:"address,omitempty"`  // IP:port that answered
+	StartTLS    string                `json:"starttls,omitempty"` // protocol spoken before the handshake, "" for direct TLS
 	SNI         string                `json:"sni,omitempty"`      // server name sent, "" for none
 	Protocol    string                `json:"protocol,omitempty"`
 	Cipher      string                `json:"cipher,omitempty"`
@@ -162,8 +167,12 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	if err != nil {
 		return Result{Target: strings.TrimSpace(r.Target), Error: err.Error()}
 	}
+	proto, port, err := pickStartTLS(r.StartTLS, port)
+	if err != nil {
+		return Result{Target: strings.TrimSpace(r.Target), Error: err.Error()}
+	}
 	target := net.JoinHostPort(host, port)
-	res := Result{Target: target}
+	res := Result{Target: target, StartTLS: proto}
 
 	// Extra CAs are read before connecting, so a bad one fails fast.
 	extra, err := parseCA(r.CA)
@@ -227,6 +236,17 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	}
 	defer raw.Close()
 	res.Address = raw.RemoteAddr().String()
+	if proto != "" {
+		dl, _ := ctx.Deadline()
+		if err := startTLS(raw, proto, dl); err != nil {
+			res.Error = err.Error()
+			return res
+		}
+	}
+	alpn := []string{"h2", "http/1.1"}
+	if proto != "" {
+		alpn = nil // not HTTP
+	}
 
 	// The chain is verified below, after the handshake, so that an
 	// untrusted or mismatched certificate is still shown. It is kept as
@@ -237,7 +257,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 		ServerName:         sni,
 		InsecureSkipVerify: true,
 		MinVersion:         tls.VersionTLS10, // to see (and flag) old servers
-		NextProtos:         []string{"h2", "http/1.1"},
+		NextProtos:         alpn,
 		VerifyPeerCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
 			for _, der := range rawCerts {
 				if c, err := x509.ParseCertificate(der); err == nil {
@@ -549,7 +569,8 @@ func dialError(err error) string {
 	return err.Error()
 }
 
-// parseTarget splits a target into host and port (default 443). It accepts
+// parseTarget splits a target into host and port ("" when not given; the
+// caller picks the default, see pickStartTLS). It accepts
 // "host", "host:port", "[IPv6]:port", a bare IPv6 address and URLs
 // ("https://host:8443/path"); a path without a scheme ("host/path") is
 // dropped too.
@@ -570,14 +591,14 @@ func parseTarget(s string) (host, port string, err error) {
 	if h, p, err := net.SplitHostPort(s); err == nil {
 		host, port = h, p
 	} else if ip := net.ParseIP(strings.Trim(s, "[]")); ip != nil {
-		host, port = ip.String(), "443"
+		host, port = ip.String(), ""
 	} else {
-		host, port = s, "443"
+		host, port = s, ""
 	}
 	if host == "" || strings.ContainsAny(host, " \t\r\n:[]@") && net.ParseIP(host) == nil || len(host) > 253 {
 		return "", "", fmt.Errorf("%q is not a host name or IP address", host)
 	}
-	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+	if n, err := strconv.Atoi(port); port != "" && (err != nil || n < 1 || n > 65535) {
 		return "", "", fmt.Errorf("port %q is not a number from 1 to 65535", port)
 	}
 	return host, port, nil

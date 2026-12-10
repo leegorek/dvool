@@ -14,7 +14,10 @@ the target and nothing else; no data is sent anywhere else.
 
 - a target: `host`, `host:port`, `[IPv6]:port` or a URL
   (`https://host:8443/path`; only host and port are used); the port defaults
-  to 443
+  to 443 (or the STARTTLS protocol's port)
+- STARTTLS for servers that start in plain text: SMTP, IMAP, POP3, FTP,
+  LDAP, PostgreSQL; **auto** uses it on their usual ports (25, 587, 143, 110,
+  21, 389, 5432), **none** forces a direct TLS handshake
 - optionally a server name (SNI) to send instead of the host, e.g. to reach
   a virtual host by its IP address; an IP target sends no SNI unless one is
   given
@@ -29,7 +32,7 @@ the target and nothing else; no data is sent anywhere else.
 
 - where it connected: the addresses the host resolved to (sorted, IPv4
   first) and which resolver answered, the IP address that answered, the SNI
-  sent
+  sent, and the STARTTLS protocol spoken
 - TLS version, cipher suite, ALPN (`h2`, `http/1.1`), whether an OCSP
   response was stapled, handshake time
 - checks: **Trust** (the chain leads to a root in this system's trust
@@ -52,6 +55,8 @@ dvool sslxplorer example.com
 dvool sslxplorer -sni www.example.com 203.0.113.10:8443
 dvool sslxplorer -dns 10.0.0.53 intranet.example.com
 dvool sslxplorer -ca company-root.pem intranet.example.com
+dvool sslxplorer mail.example.com:587
+dvool sslxplorer -starttls ldap ldap.example.com
 dvool sslxplorer -check -timeout 5s internal.example.com:636
 dvool sslxplorer -pem example.com > chain.pem
 ```
@@ -61,6 +66,8 @@ dvool sslxplorer -pem example.com > chain.pem
   system's resolver)
 - `-ca file`: extra CA certificates to trust besides the system's (PEM, DER
   or PKCS#7)
+- `-starttls proto`: `auto` (default: by port), `none`, `smtp`, `imap`,
+  `pop3`, `ftp`, `ldap` or `postgres`
 - `-timeout 10s`: time allowed for resolving, connecting and the handshake
   (at most 30 s)
 - `-v`: also the main fields of each certificate
@@ -76,6 +83,8 @@ content), the connection failed or `-check` found problems, 2 usage error
 ## Web UI
 
 - type the target (and a server name or DNS server if needed), then **Connect** or Enter
+- **STARTTLS**: auto picks it by port; choose a protocol for other ports, or
+  none for direct TLS
 - **Extra CA**: paste CA certificates to trust besides the system's, e.g.
   your company's root; kept for further probes until Clear
 - the Connection section lists the TLS parameters and the checks; below it
@@ -84,9 +93,9 @@ content), the connection failed or `-check` found problems, 2 usage error
 ## API
 
 `POST /api/sslxplorer/probe` with `{"target": "example.com:443", "sni":
-"…", "dns": "10.0.0.53", "ca": "-----BEGIN CERTIFICATE-----…", "timeoutSec":
-10}` (all but `target` optional) returns `{target, dns, resolved, address,
-sni, protocol, cipher, alpn, ocspStapled, handshakeMs, checks, extraCAs,
+"…", "dns": "10.0.0.53", "ca": "-----BEGIN CERTIFICATE-----…", "starttls":
+"smtp", "timeoutSec": 10}` (all but `target` optional) returns `{target, dns,
+resolved, address, starttls, sni, protocol, cipher, alpn, ocspStapled, handshakeMs, checks, extraCAs,
 clientCAs, certs, error}`; `certs` are cerxplorer's certificate records; the
 root added from the trust store has `source` `trust store`, one from the
 extra CAs `extra CA`.
@@ -113,8 +122,8 @@ extra CAs `extra CA`.
 
 ### What it does not do
 
-- no STARTTLS (SMTP, IMAP, LDAP on 389, PostgreSQL): the TLS handshake must
-  start right away, as on 443, 465, 636, 993, 8443
+- STARTTLS only for SMTP, IMAP, POP3, FTP, LDAP and PostgreSQL (not MySQL,
+  XMPP or others)
 - no list of every protocol version and cipher the server accepts: it makes
   one handshake and shows what was negotiated
 - no client certificate: dvool never sends one. A server that requires one
@@ -125,6 +134,20 @@ extra CAs `extra CA`.
   so dvool waits up to 1 s for that answer; no answer means the client
   certificate was optional (shown neutral, not as a problem).
 - no proxy: it connects directly
+
+### STARTTLS
+
+Before the TLS handshake dvool plays the protocol's opening, like
+`openssl s_client -starttls`, and nothing after it (no login, no mail):
+
+- SMTP: greeting, `EHLO dvool` (the server must offer STARTTLS), `STARTTLS`
+- IMAP: greeting, `a1 STARTTLS`; POP3: greeting, `STLS`; FTP: greeting,
+  `AUTH TLS`
+- LDAP: the StartTLS extended request (OID `1.3.6.1.4.1.1466.20037`)
+- PostgreSQL: the SSLRequest message; `N` means the server has no TLS
+
+A refusal shows the server's reply. A server that never greets is often a
+direct TLS port: choose STARTTLS none. ALPN is not offered with STARTTLS.
 
 ## Limits
 

@@ -22,6 +22,8 @@ the root is added with source `extra CA`.
 | `127.0.0.1:9445` | leaf + intermediate + root | root sent too, chain ends at it |
 | `127.0.0.1:9446` | leaf + intermediate, asks for a client certificate | mutual TLS: the server ends the handshake, shown as a Client certificate warning with the chain and checks, with the accepted client CA (`dvool Demo Root CA`) |
 | `127.0.0.1:9447` | leaf + intermediate, asks for an optional client certificate | Client certificate "Optional", neutral; the handshake works |
+| `127.0.0.1:9448` | SMTP greeting, then leaf + intermediate after STARTTLS | STARTTLS with `-starttls smtp` (STARTTLS **SMTP** in the UI) |
+| `127.0.0.1:9449` | PostgreSQL SSLRequest, then leaf + intermediate | STARTTLS with `-starttls postgres` |
 
 Try `localhost:9441` (SNI `localhost`), or `127.0.0.1:9441` with the server
 name `localhost` in the SNI box. `dev/uicheck.sh sslxplorer` starts

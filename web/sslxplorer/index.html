@@ -25,18 +25,31 @@
         </div>
         <div class="field sni">
           <label for="sni">Server name (SNI)</label>
-          <input id="sni" class="mono" spellcheck="false" placeholder="default: the target's host">
+          <input id="sni" class="mono" spellcheck="false" placeholder="default: target's host">
         </div>
         <div class="field dns">
           <label for="dns">DNS server</label>
           <input id="dns" class="mono" spellcheck="false" placeholder="default: system resolver">
+        </div>
+        <div class="field starttls">
+          <label for="starttls">STARTTLS</label>
+          <select id="starttls">
+            <option value="auto">auto (by port)</option>
+            <option value="none">none (direct TLS)</option>
+            <option value="smtp">SMTP</option>
+            <option value="imap">IMAP</option>
+            <option value="pop3">POP3</option>
+            <option value="ftp">FTP</option>
+            <option value="ldap">LDAP</option>
+            <option value="postgres">PostgreSQL</option>
+          </select>
         </div>
       </div>
       <details class="extra-ca" id="extra-ca">
         <summary>Extra trusted CA</summary>
         <textarea id="ca" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;your private root or issuing CA (PEM, base64 or PKCS#7)&#10;-----END CERTIFICATE-----"></textarea>
       </details>
-      <p class="hint">Port 443 unless given. See Help for what is checked.</p>
+      <p class="hint">Port 443 unless given (with STARTTLS: the protocol's port). See Help for what is checked.</p>
       <div class="actions">
         <button class="primary" id="connect" type="submit">Connect</button>
         <button class="ghost" id="clear" type="button">Clear</button>
