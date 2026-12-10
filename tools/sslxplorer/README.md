@@ -94,6 +94,9 @@ content), the connection failed or `-check` found problems, 2 usage error
 ## Web UI
 
 - type the target (and a server name or DNS server if needed), then **Connect** or Enter
+- each tab holds one target, its settings and results; **+** opens a new tab,
+  × closes one; a tab is named after its target once connected; double-click
+  a tab to give it your own name
 - **Test each TLS version**: the TLS versions row and the Protocol check list
   every version the server accepts
 - **STARTTLS**: auto picks it by port; choose a protocol for other ports, or

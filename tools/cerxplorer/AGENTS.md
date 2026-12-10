@@ -42,7 +42,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 
 ### UI (`web/cerxplorer/`)
 - the chain table, certificate cards, badges and `el` come from the shared `web/certview.js` / `web/certview.css` (also used by sslxplorer); the rest is in `app.js` / `style.css`
-- tabs: each tab is a clone of `#tab-template` (input, password, Detected pill, error box, results) with its own state object (`seq`, `binaryText`); a reply lands only in the tab that sent it; inactive panels are `hidden`
+- tabs (shared `web/tabs.js` `makeTabs` / `web/tabs.css`, also used by sslxplorer): each tab is a clone of `#tab-template` (input, password, Detected pill, error box, results) with its own state object (`seq`, `binaryText`); a reply lands only in the tab that sent it; inactive panels are `hidden`
 - tab names: `tabN` (counter, never reused); a decode with certificates renames to the first cert's `commonName`, `" (2)"`, `" (3)"` … if another tab has that name; double-click or F2 renames by hand and pins the name (`manual`); empty name → back to `tabN`; Clear resets an automatic name to `tabN`; `setName` scrolls the active tab fully into view (a longer name can push it past the bar's edge)
 - handoff from sslxplorer (`takeHandoff`, on load): a URL fragment `#name=…&pem=…` goes into the first tab (input filled, named after `name`, at most 100 characters, kept as a manual name) and is decoded; the fragment is cleared (`history.replaceState`), so a reload starts empty; nothing is stored
 - tabs: **+** adds one, × or Delete closes (not the last one); in memory only, never `localStorage` (inputs may hold keys and passwords)

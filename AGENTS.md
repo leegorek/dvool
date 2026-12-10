@@ -35,6 +35,7 @@ web/index.html       home page listing tools; web/nav.js builds the sidebar
 web/icons.js         shared icon set (24×24, stroke, currentColor)
 web/help.js          Help button + panel on a tool page, from GET /api/<name>/help
 web/certview.js/.css certificate rendering shared by tools that show certificates (chain table, cards, badges, el)
+web/tabs.js/.css     shared tab bar (`makeTabs`: tabN names, autoName, rename, close; one <template> clone per tab), used by cerxplorer and sslxplorer
 web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored); optional serve.sh runs demo endpoints (dev/uicheck.sh starts it)

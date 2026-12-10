@@ -1,175 +1,30 @@
 "use strict";
 
-// Tabs: each tab is a clone of #tab-template with its own input, password,
-// results and request counter, so a reply always lands in the tab that
-// asked for it. A tab starts as tabN (N counts up, never reused) and takes
-// the CN of its first certificate on decode, with " (2)", " (3)" … when
-// another tab already has that name. A name set by double-click stays.
-// Tabs live in memory only: inputs may hold private keys and passwords.
+// Tabs (/tabs.js): each tab has its own input, password, results and
+// request counter, so a reply always lands in the tab that asked for it. A
+// decode names the tab after the CN of its first certificate. Tabs live in
+// memory only: inputs may hold private keys and passwords.
 
-const tabBar = document.getElementById("tabs");
-const addButton = document.getElementById("tab-add");
-const panels = document.getElementById("panels");
-const template = document.getElementById("tab-template");
-
-const tabs = [];
-let active = null;
-let tabCount = 0;
-
-addButton.addEventListener("click", () => select(newTab()));
-
-// newTab builds a tab and its panel and returns it.
-function newTab() {
-  const n = ++tabCount;
-  const panel = template.content.firstElementChild.cloneNode(true);
-  const q = (cls) => panel.querySelector("." + cls);
-  // Labels point at their own tab's fields.
-  panel.querySelectorAll("label[data-for]").forEach((l) => {
-    const field = q(l.dataset.for);
-    field.id = `${l.dataset.for}-${n}`;
-    l.htmlFor = field.id;
-  });
-
-  // A div, not a <button>: the rename field cannot sit inside a button.
-  const button = el("div", { class: "tab", role: "tab", tabindex: "0", id: `tab-${n}` });
-  const label = el("span", { class: "tab-name" });
-  const close = el("span", { class: "tab-close", role: "button", title: "Close tab", "aria-label": "Close tab" });
-  close.append(icon("clear", 12));
-  button.append(label, close);
-  panel.id = `panel-${n}`;
-  button.setAttribute("aria-controls", panel.id);
-  panel.setAttribute("aria-labelledby", button.id);
-
-  const tab = {
-    defaultName: "tab" + n,
-    name: "",
-    manual: false,
-    button,
-    label,
-    panel,
-    seq: 0, // numbers the requests: only the reply to the latest is shown
-    binaryText: null, // base64 of the last binary file loaded, see loadFile
-    chain: q("chain"),
-    password: q("password"),
-    passwordRow: q("password-row"),
-    detected: q("detected"),
-    errorBox: q("error-box"),
-    results: q("results"),
-    dropWrap: q("drop-wrap"),
-    fileInput: q("file"),
-  };
-  setName(tab, tab.defaultName);
-
-  button.addEventListener("click", (e) => {
-    if (e.target.closest(".tab-close")) closeTab(tab);
-    else select(tab);
-  });
-  button.addEventListener("keydown", (e) => {
-    if (e.target !== button) return;
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      select(tab);
-    }
-    if (e.key === "F2") rename(tab);
-    if (e.key === "Delete") closeTab(tab);
-  });
-  button.addEventListener("dblclick", (e) => {
-    if (!e.target.closest(".tab-close")) rename(tab);
-  });
-  wire(tab, q);
-
-  tabs.push(tab);
-  tabBar.insertBefore(button, addButton);
-  panels.append(panel);
-  updateClose();
-  return tab;
-}
-
-// select shows a tab and hides the others.
-function select(tab) {
-  active = tab;
-  tabs.forEach((t) => {
-    const on = t === tab;
-    t.button.classList.toggle("active", on);
-    t.button.setAttribute("aria-selected", on);
-    t.panel.hidden = !on;
-  });
-  tab.button.scrollIntoView({ block: "nearest", inline: "nearest" });
-}
-
-// closeTab drops a tab and its input; the neighbour becomes active.
-function closeTab(tab) {
-  if (tabs.length < 2) return;
-  const i = tabs.indexOf(tab);
-  tabs.splice(i, 1);
-  tab.seq++; // a reply still on its way is no longer wanted
-  tab.button.remove();
-  tab.panel.remove();
-  if (active === tab) select(tabs[Math.min(i, tabs.length - 1)]);
-  updateClose();
-}
-
-// The last tab cannot be closed: its close button hides.
-function updateClose() {
-  tabs.forEach((t) => (t.button.querySelector(".tab-close").hidden = tabs.length < 2));
-}
-
-// setName names a tab; the active one is kept fully in view, as a longer
-// name can push it past the edge of the tab bar.
-function setName(tab, name) {
-  tab.name = name;
-  tab.label.textContent = name;
-  tab.button.title = name + " (double-click or F2 to rename)";
-  if (tab === active) tab.button.scrollIntoView({ block: "nearest", inline: "nearest" });
-}
-
-// autoName sets the name from a decode: the first certificate's CN, made
-// unique with " (2)", " (3)" … Without certificates the name stays.
-function autoName(tab, certs) {
-  if (tab.manual || !certs.length) return;
-  const cn = certs[0].commonName || "";
-  if (!cn) return;
-  const taken = new Set(tabs.filter((t) => t !== tab).map((t) => t.name));
-  let name = cn;
-  for (let i = 2; taken.has(name); i++) name = `${cn} (${i})`;
-  setName(tab, name);
-}
-
-// rename edits the name in place: Enter or leaving the field keeps it,
-// Escape cancels. An empty name goes back to tabN, and the next decode
-// names the tab after its CN again.
-function rename(tab) {
-  const input = el("input", { class: "tab-edit", type: "text", spellcheck: "false", "aria-label": "Tab name" });
-  input.value = tab.name;
-  tab.label.replaceWith(input);
-  input.focus();
-  input.select();
-  let done = false;
-  const finish = (keep) => {
-    if (done) return;
-    done = true;
-    input.replaceWith(tab.label);
-    tab.button.focus();
-    const name = input.value.trim();
-    if (!keep || name === tab.name) return;
-    if (name) {
-      tab.manual = true;
-      setName(tab, name);
-    } else {
-      tab.manual = false;
-      setName(tab, tab.defaultName);
-    }
-  };
-  input.addEventListener("keydown", (e) => {
-    e.stopPropagation();
-    if (e.key === "Enter") finish(true);
-    if (e.key === "Escape") finish(false);
-  });
-  input.addEventListener("blur", () => finish(true));
-  // Keys and clicks in the field do not reach the tab button.
-  input.addEventListener("click", (e) => e.stopPropagation());
-  input.addEventListener("dblclick", (e) => e.stopPropagation());
-}
+const T = makeTabs({
+  bar: document.getElementById("tabs"),
+  addButton: document.getElementById("tab-add"),
+  panels: document.getElementById("panels"),
+  template: document.getElementById("tab-template"),
+  setup(tab, q) {
+    Object.assign(tab, {
+      binaryText: null, // base64 of the last binary file loaded, see loadFile
+      chain: q("chain"),
+      password: q("password"),
+      passwordRow: q("password-row"),
+      detected: q("detected"),
+      errorBox: q("error-box"),
+      results: q("results"),
+      dropWrap: q("drop-wrap"),
+      fileInput: q("file"),
+    });
+    wire(tab, q);
+  },
+});
 
 // wire connects one tab's controls.
 function wire(tab, q) {
@@ -192,7 +47,7 @@ function wire(tab, q) {
     render(tab, []);
     showError(tab, "");
     showDetected(tab, "");
-    if (!tab.manual) setName(tab, tab.defaultName);
+    T.resetName(tab);
   });
 
   // Files: "Open file…" or drop onto the box. Text files (PEM, base64)
@@ -331,8 +186,8 @@ async function parse(tab, input) {
     const certs = data.certs || [];
     tab.lastRequest = req; // "Save as PEM" sends it again, see download
     render(tab, certs, data.keys || [], data.secret, data.stores || [], data.save);
-    autoName(tab, certs);
-    if (data.stores?.some((s) => s.status === "warn") && !tab.password.value && tab === active) tab.password.focus();
+    T.autoName(tab, certs[0]?.commonName);
+    if (data.stores?.some((s) => s.status === "warn") && !tab.password.value && tab === T.active) tab.password.focus();
   } catch (err) {
     if (mine !== tab.seq) return;
     busy(tab, false);
@@ -570,8 +425,8 @@ function keySection(keys) {
   return section;
 }
 
-select(newTab());
-takeHandoff(active);
+T.select(T.newTab());
+takeHandoff(T.active);
 
 // takeHandoff decodes a chain another tool handed over in the URL fragment
 // (sslxplorer's "Open in cerxplorer": #name=…&pem=…) in the first tab,
@@ -585,7 +440,7 @@ function takeHandoff(tab) {
   tab.chain.value = pem;
   const name = (h.get("name") || "").slice(0, 100);
   if (name) {
-    setName(tab, name);
+    T.setName(tab, name);
     tab.manual = true; // the decode keeps this name
   }
   parse(tab, pem);

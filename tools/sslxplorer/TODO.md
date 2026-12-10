@@ -9,4 +9,3 @@ history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 
 ## Ideas
 - list the cipher suites the server accepts: only as far as Go can offer them (no DHE, export, NULL; TLS 1.3 suites not separable); low value for audits
-- several targets at once (tabs, as in cerxplorer)

@@ -7,6 +7,7 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="/certview.css">
+<link rel="stylesheet" href="/tabs.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,50 +18,60 @@
     <h1>sslxplorer</h1>
     <p class="sub">Connect to a TLS endpoint and see what it presents. dvool connects only to the target, from this machine, and to nothing else.</p>
 
-    <form class="pane" id="form" autocomplete="off">
-      <div class="fields">
-        <div class="field target">
-          <label for="target">Target</label>
-          <input id="target" class="mono" spellcheck="false" placeholder="example.com or host:port or https://…" autofocus>
-        </div>
-        <div class="field sni">
-          <label for="sni">Server name (SNI)</label>
-          <input id="sni" class="mono" spellcheck="false" placeholder="default: target's host">
-        </div>
-        <div class="field dns">
-          <label for="dns">DNS server</label>
-          <input id="dns" class="mono" spellcheck="false" placeholder="default: system resolver">
-        </div>
-        <div class="field starttls">
-          <label for="starttls">STARTTLS</label>
-          <select id="starttls">
-            <option value="auto">auto (by port)</option>
-            <option value="none">none (direct TLS)</option>
-            <option value="smtp">SMTP</option>
-            <option value="imap">IMAP</option>
-            <option value="pop3">POP3</option>
-            <option value="ftp">FTP</option>
-            <option value="ldap">LDAP</option>
-            <option value="postgres">PostgreSQL</option>
-          </select>
-        </div>
-      </div>
-      <details class="extra-ca" id="extra-ca">
-        <summary>Extra trusted CA</summary>
-        <textarea id="ca" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;your private root or issuing CA (PEM, base64 or PKCS#7)&#10;-----END CERTIFICATE-----"></textarea>
-      </details>
-      <p class="hint">Port 443 unless given (with STARTTLS: the protocol's port). See Help for what is checked.</p>
-      <div class="actions">
-        <button class="primary" id="connect" type="submit">Connect</button>
-        <button class="ghost" id="clear" type="button">Clear</button>
-        <label class="check"><input type="checkbox" id="versions"> Test each TLS version <span class="note">(up to 3 more connections)</span></label>
-        <span class="note">Enter to connect</span>
-        <span class="pill end" id="state" hidden></span>
-      </div>
-    </form>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Targets">
+      <button class="tab-add ghost small" id="tab-add" type="button" title="New tab" aria-label="New tab">+</button>
+    </div>
+    <div id="panels"></div>
 
-    <div class="error-box" id="error" hidden></div>
-    <section class="results" id="results"></section>
+    <!-- One tab's form and results; app.js clones it for every tab. -->
+    <template id="tab-template">
+      <div class="panel" role="tabpanel">
+        <form class="pane" autocomplete="off">
+          <div class="fields">
+            <div class="field target-field">
+              <label data-for="target">Target</label>
+              <input class="target mono" spellcheck="false" placeholder="example.com or host:port or https://…">
+            </div>
+            <div class="field sni-field">
+              <label data-for="sni">Server name (SNI)</label>
+              <input class="sni mono" spellcheck="false" placeholder="default: target's host">
+            </div>
+            <div class="field dns-field">
+              <label data-for="dns">DNS server</label>
+              <input class="dns mono" spellcheck="false" placeholder="default: system resolver">
+            </div>
+            <div class="field starttls-field">
+              <label data-for="starttls">STARTTLS</label>
+              <select class="starttls">
+                <option value="auto">auto (by port)</option>
+                <option value="none">none (direct TLS)</option>
+                <option value="smtp">SMTP</option>
+                <option value="imap">IMAP</option>
+                <option value="pop3">POP3</option>
+                <option value="ftp">FTP</option>
+                <option value="ldap">LDAP</option>
+                <option value="postgres">PostgreSQL</option>
+              </select>
+            </div>
+          </div>
+          <details class="extra-ca">
+            <summary>Extra trusted CA</summary>
+            <textarea class="ca" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;your private root or issuing CA (PEM, base64 or PKCS#7)&#10;-----END CERTIFICATE-----"></textarea>
+          </details>
+          <p class="hint">Port 443 unless given (with STARTTLS: the protocol's port). See Help for what is checked.</p>
+          <div class="actions">
+            <button class="primary connect" type="submit">Connect</button>
+            <button class="ghost clear" type="button">Clear</button>
+            <label class="check"><input type="checkbox" class="versions"> Test each TLS version <span class="note">(up to 3 more connections)</span></label>
+            <span class="note">Enter to connect</span>
+            <span class="pill end state" hidden></span>
+          </div>
+        </form>
+
+        <div class="error-box" hidden></div>
+        <section class="results"></section>
+      </div>
+    </template>
   </main>
 </div>
 
@@ -68,6 +79,7 @@
 <script src="/nav.js"></script>
 <script src="/help.js"></script>
 <script src="/certview.js"></script>
+<script src="/tabs.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
