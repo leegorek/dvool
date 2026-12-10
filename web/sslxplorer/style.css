@@ -42,3 +42,22 @@
 
 /* "Test each TLS version" next to the buttons. */
 .actions .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; cursor: pointer; }
+
+/* "Open in cerxplorer": a link that looks like a small primary button (as
+   Decode and Save in cerxplorer), at the right end of the Chain heading. */
+.open-cerx {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.open-cerx:hover { filter: brightness(1.08); }
