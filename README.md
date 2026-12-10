@@ -9,7 +9,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/leegorek/dvool/actions/workflows/ci.yml"><img src="https://github.com/leegorek/dvool/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/leegorek/dvool/releases"><img src="https://img.shields.io/github/v/release/leegorek/dvool" alt="latest release"></a>
   <img src="https://img.shields.io/github/go-mod/go-version/leegorek/dvool" alt="Go version">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/leegorek/dvool" alt="MIT license"></a>
