@@ -1,0 +1,15 @@
+{"page": "/sslxplorer/", "steps": [
+  {"type": "127.0.0.1:9444", "into": "#target", "note": "needs demo/sslxplorer/serve.sh"},
+  {"click": "#connect"},
+  {"expect": ".connection", "contains": "Does not match 127.0.0.1"},
+  {"type": "localhost", "into": "#sni"},
+  {"key": "Enter"},
+  {"expect": ".connection", "contains": "Does not match localhost"},
+  {"type": "127.0.0.1:9443", "into": "#target"},
+  {"type": "", "into": "#sni"},
+  {"key": "Enter"},
+  {"expect": ".cert .badge.error", "count": 1, "note": "expired leaf"},
+  {"type": "127.0.0.1:9445", "into": "#target"},
+  {"key": "Enter"},
+  {"expect": ".cert", "count": 3, "note": "root sent too"}
+]}

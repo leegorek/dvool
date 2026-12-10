@@ -8,6 +8,9 @@
 # usage: dev/uicheck.sh NAME [uishot args, e.g. --input FILE --password PW]
 # NAME is the tool: the page is /NAME/ (unless --url is given).
 #
+# demo/NAME/serve.sh, if there is one, runs while the checks do (demo
+# endpoints for the scenarios; run demo/NAME/gen.sh first).
+#
 # Runs outside the Claude Code sandbox (Chromium needs a Unix socket):
 # `excludedCommands` in .claude/settings.json names this script.
 # Exit status 1 when any run reported errors or sideways scroll, or a
@@ -19,11 +22,16 @@ name=$1
 shift
 
 pid=""
+spid=""
 tmp=$(mktemp -d) || exit 2
-trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; rm -rf "$tmp"' EXIT
+trap '[ -n "$pid" ] && kill "$pid" 2>/dev/null; [ -n "$spid" ] && kill "$spid" 2>/dev/null; rm -rf "$tmp"' EXIT
 CGO_ENABLED=0 go build -trimpath -o "$tmp/dvool" . || exit 2
 "$tmp/dvool" -addr 127.0.0.1:8099 >/dev/null 2>&1 &
 pid=$!
+if [ -f "demo/$name/serve.sh" ]; then
+  sh "demo/$name/serve.sh" >/dev/null 2>&1 &
+  spid=$!
+fi
 for _ in 1 2 3 4 5 6 7 8 9 10; do
   curl -s -o /dev/null http://127.0.0.1:8099/ && break
   sleep 0.3

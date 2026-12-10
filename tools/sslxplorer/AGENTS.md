@@ -1,0 +1,48 @@
+# sslxplorer — TLS endpoint explorer
+
+User-facing description: `README.md`. Backlog: `TODO.md`. Demo endpoints: `demo/sslxplorer/` (`gen.sh`, then `serve.sh`).
+
+## Current State
+
+### Probe (`probe.go`)
+- `Probe(ctx, Request)` holds the whole flow and returns `Result`; the API handler and the CLI both call it; `probe(…, roots)` takes a root pool for tests (nil = system trust store)
+- `parseTarget`: `host`, `host:port`, `[IPv6]:port`, bare IPv6, URL (scheme ignored, host and port kept), `host/path` (path dropped); port 443 by default, 1–65535; host ≤ 253 characters, no spaces, `@` or stray `:`
+- SNI: `Request.SNI`, else the host; none for an IP target; a name with spaces, `/` or `:` is refused
+- DNS: `Request.DNS` (`parseDNS`: IP or IP:port, port 53 by default, host names refused) → `lookup` with a Go `net.Resolver` dialing only that server (A + AAAA; the hosts file still wins); empty = the system resolver (`net.DefaultResolver`); every host name target is looked up first, `Result.Resolved` stays empty for an IP target; `Result.DNS` = the server given
+- `Resolved` sorted numerically, IPv4 before IPv6 (`sortIPs`); `dial` tries them in that order, each with an equal share of the time left (like `net.Dialer`)
+- one TCP connection (`net.Dialer`), then `tls.Client` with `InsecureSkipVerify` (the chain is verified afterwards, so an untrusted one is still shown), TLS 1.0–1.3 offered, ALPN `h2`, `http/1.1`; closed right after the handshake, no HTTP request
+- timeout: `TimeoutSec` (default 10 s, at most `maxTimeout` 30 s) for resolving, connecting and the handshake together; a deadline is reported as "timed out"
+- the sent chain is kept as it arrives (`VerifyPeerCertificate` → `sent`), so a handshake that fails later still has chain, checks and whatever `ConnectionState` holds (version, maybe cipher)
+- client certificate: `GetClientCertificate` records the request (`asked`) and sends none; TLS 1.3 + asked → `awaitRefusal` reads once for up to `refusalWait` (1 s): an alert or close = required, a timeout = optional; `ClientCAs` = the request's CA names (`caNames`, at most `maxClientCAs` 32)
+- errors: `could not resolve <host> via <server | the system resolver>: <reason>`, `could not connect: …` (no `Address`), `TLS handshake failed: …` (`Address` set; not when the server asked for a client certificate and sent its chain: that refusal is the Client certificate warning; "the server requires a client certificate (…)" if it sent no chain), `the server sent no certificate`
+- `Result`: target, dns, resolved, address (IP:port that answered), sni, protocol, cipher, alpn, ocspStapled, handshakeMs, checks, clientCAs, certs, error; `sent` (unexported) keeps the chain as sent for `-pem`
+
+### Checks
+- Trust (`verify`): leaf `Verify` with the sent certs as intermediates, `ExtKeyUsageAny`, system roots; ok names the root; error = Go's reason
+- Name (`nameCheck`): `VerifyHostname(SNI or IP)`; error lists the certificate's DNS and IP SANs
+- Protocol (`protocolCheck`): TLS 1.2 / 1.3 ok, older warn; left out when the version is unknown
+- Client certificate (`clientCertCheck`), only when asked: `warn` = required (handshake refused, the reason in brackets; no `Result.Error`, not a `-check` problem), `info` = optional (UI: plain badge with key icon; CLI: no colour)
+- `Result.Problems()` (used by `-check`): connection error, error checks, and cerxplorer's certificate problems (expired / not yet valid, broken link)
+
+### Chain
+- `cerxplorer.Describe` on the sent chain, in the server's order; the trusted root that completes the chain is appended (source `trust store`) when the server did not send it; sent certs have no source
+- cerxplorer's "Issuer is not present in this input" link text becomes "Issuer not sent by the server, and not found in this system's trust store"
+
+### CLI and API
+- `dvool sslxplorer [-sni name] [-dns ip[:port]] [-timeout 10s] [-v] [-json | -pem] [-check] host[:port]` (`cli.go`, `Run`): text = Resolved line (host name targets), Connected line, TLS line, one line per check (coloured), accepted client CAs, cerxplorer's chain table (`cerxplorer.PrintChain`), `-v` details (`cerxplorer.PrintDetails`); `-pem` prints only the sent certs as PEM; `-json` = the API's JSON; exit 1 on a connection error or `-check` problems, 2 on usage errors (no target, two targets, `-json` with `-pem`, timeout ≤ 0)
+- API: `POST /api/sslxplorer/probe` `{target, sni?, dns?, timeoutSec?}` → `Result`; body capped at `maxRequest` (4 KiB)
+
+### UI (`web/sslxplorer/`)
+- form: Target, Server name (SNI) and DNS server inputs, Connect (Enter submits) and Clear; one-line hint
+- results: Connection section (target, "Resolved via <server | system resolver>" for a host name, address, SNI, cipher, ALPN, OCSP stapling, handshake time, then the checks as badges and the accepted client CAs), then the chain table (`summarySection(certs, "as the server sent them")`) and the certificate cards from `/certview.js`
+- while a probe runs: "Connecting…" pill and old results dimmed (`.results.stale`); probes numbered (`seq`), only the latest reply shown, Clear drops a pending one
+- errors: `result.error` in the error box, the Connection section stays when the TCP connection worked; non-JSON reply → "Server answered HTTP <code>: <text>"; no reply → "Could not reach the local dvool process"
+
+## Rules
+- outbound connections: only to the target the user gave (and the DNS server, when given), one per request, closed after the handshake; nothing else is contacted (no OCSP, CRL or AIA fetches)
+- new probe behaviour goes into `Probe`, never into the handler or the CLI
+- tests run against `httptest` TLS servers and their own certificates (`tlsServer`, `trusting` in `probe_test.go`); never against the internet or `demo/sslxplorer/local/`
+- untrusted input: certificate and server data pass `cerxplorer.Clean` in the CLI and `visibleText` + `textContent` in the UI (shared `web/certview.js`)
+- shared certificate rendering lives in `web/certview.js` / `web/certview.css` and cerxplorer's exported printers (`PrintChain`, `PrintDetails`, `Clean`, `Paint`, `UseColor`): a change there affects both tools; run `dev/uicheck.sh` for both
+- UI help: Help button (shared `web/help.js`), text from `Readme` via `GET /api/sslxplorer/help`; CLI `-h` from the README (`printHelp`); new flag → `usageLine`, README "Command line" (`TestReadmeMentionsFlags` checks both)
+- UI layout: `dev/uicheck.sh sslxplorer` (starts `demo/sslxplorer/serve.sh`, needs `gen.sh` run once; scenarios in `uitest/`)

@@ -19,7 +19,7 @@
 - main page lists all available tools with a brief description
 - HTTP server runs locally; default address `127.0.0.1:8088` (override with `-addr`)
 - server guard (`guard.go`, all routes): Host must be `localhost` or an IP (blocks DNS rebinding); POST etc. must be `application/json` (no cross-site simple posts); tool UIs send JSON
-- all data is processed locally; no outbound connections unless a tool needs them
+- all data is processed locally; no outbound connections unless a tool needs them (sslxplorer: only to the target and DNS server the user gives)
 
 ```
 main.go              server, tool registry
@@ -33,9 +33,10 @@ TODO.md              dvool-level backlog (shell, server, build, new tools)
 web/index.html       home page listing tools; web/nav.js builds the sidebar
 web/icons.js         shared icon set (24×24, stroke, currentColor)
 web/help.js          Help button + panel on a tool page, from GET /api/<name>/help
+web/certview.js/.css certificate rendering shared by tools that show certificates (chain table, cards, badges, el)
 web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
-demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored)
+demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored); optional serve.sh runs demo endpoints (dev/uicheck.sh starts it)
 dev/cdp.py           headless Chromium driver (DevTools protocol, stdlib only) for uishot and uitest
 dev/uishot.py        headless Chromium screenshot of a tool page with given input (layout checks)
 dev/uitest.py        runs UI scenarios (JSON steps: click, type, key, expect, screenshot) with real mouse and keys
@@ -63,6 +64,7 @@ TODO (later): once there are ~3 tools, turn this checklist into a project skill
 ## Tools
 Single source of truth for the tool list is the registry in `main.go`; details live in each `tools/<name>/README.md`.
 - cerxplorer - X.509 certificate chain explorer; state and rules in `tools/cerxplorer/AGENTS.md`
+- sslxplorer - TLS endpoint explorer (host:port → protocol, cipher, chain, trust and name checks); state and rules in `tools/sslxplorer/AGENTS.md`
 
 ## Current State (dvool shell)
 - Go server on `127.0.0.1:8088`, UI embedded, one static binary (`make build` / `make cross`)

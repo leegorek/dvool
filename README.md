@@ -3,7 +3,8 @@
 A small set of DevOps tools that runs on your own machine: one static Go
 binary with a web UI built in. Start it, and it opens the UI in your browser;
 every tool also works from the command line. Your data never leaves the
-process — nothing is uploaded, nothing calls home.
+process — nothing is uploaded, nothing calls home; the only connections out
+are the ones you ask sslxplorer to make.
 
 ## Tools
 
@@ -29,6 +30,24 @@ Paste, open or drop what you have; the format is detected for you.
   and CI
 
 Full description: [tools/cerxplorer/README.md](tools/cerxplorer/README.md).
+
+### sslxplorer — TLS endpoint explorer
+
+Type `host:port` (443 by default) and see what the server presents, like
+`openssl s_client -showcerts`, but readable.
+
+![sslxplorer showing a local demo endpoint: TLS 1.3, untrusted private root, name matches, chain as sent](docs/sslxplorer.png)
+
+- **Shows** where it connected (IP, SNI), TLS version, cipher suite, ALPN,
+  OCSP stapling, and the chain in the order the server sent it
+- **Resolves** the host with this system's resolver, or with a DNS server
+  you give (internal or split-horizon DNS)
+- **Checks** whether this system trusts the chain, whether the certificate
+  is valid for the name, and flags TLS 1.0 / 1.1
+- **Same chain view as cerxplorer**: expiry, links, every field, PEM
+- `-pem` prints the chain the server sent, `-check` exits 1 on problems
+
+Full description: [tools/sslxplorer/README.md](tools/sslxplorer/README.md).
 
 ## Install
 
@@ -71,6 +90,8 @@ dvool cerxplorer chain.pem
 kubectl get secret my-tls -o yaml | dvool cerxplorer -check
 CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.jks
 dvool help cerxplorer      # or: dvool cerxplorer -h
+dvool sslxplorer -check example.com
+dvool sslxplorer -pem internal.example.com:8443 | dvool cerxplorer
 ```
 
 A tool's help is built from its README, so the two always agree.
@@ -81,6 +102,11 @@ A tool's help is built from its README, so the two always agree.
 samples) writes sample chains, keystores and Secrets — valid, expired,
 misordered, mismatched — to `demo/cerxplorer/local/`. Its
 [README](demo/cerxplorer/README.md) says what each one shows.
+
+`demo/sslxplorer/gen.sh` and `serve.sh` run local TLS endpoints
+(127.0.0.1:9441–9447) with a complete chain, a missing intermediate, an
+expired certificate, a wrong name and mutual TLS; see its
+[README](demo/sslxplorer/README.md).
 
 ## Portable binaries
 
@@ -103,7 +129,7 @@ main.go              server, tool registry
 guard.go             refuses requests from other websites
 internal/help/       builds a tool's built-in help from its README
 tools/<name>/        Go package per tool (Register(mux), optional Run for the CLI)
-web/                 UI: home page, sidebar, shared styles and icons
+web/                 UI: home page, sidebar, shared styles, icons and certificate view
 web/<name>/          a tool's page
 demo/<name>/         generator for sample input
 dev/uishot.py        headless Chromium screenshot of a tool page (layout checks)

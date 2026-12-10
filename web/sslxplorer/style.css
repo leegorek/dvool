@@ -1,0 +1,29 @@
+/* sslxplorer page: the target form and the Connection section. The chain
+   table and certificate cards come from /certview.css. */
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field.target { flex: 2 1 280px; }
+.field.sni, .field.dns { flex: 1 1 200px; }
+
+.field input {
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  min-width: 0;
+}
+.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.pane .hint { margin: 8px 0 0; }
+
+.results:not(:empty) { margin-top: 26px; }
+.results.stale { opacity: 0.45; transition: opacity 0.15s; } /* a probe is running */
+
+.connection { margin-bottom: 26px; }
+.connection .table-wrap .detail { margin: 0; }

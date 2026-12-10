@@ -1,0 +1,10 @@
+{"page": "/sslxplorer/", "steps": [
+  {"type": "127.0.0.1:9446", "into": "#target", "note": "needs demo/sslxplorer/serve.sh"},
+  {"key": "Enter"},
+  {"expect": "#error", "count": 0, "note": "a required client certificate is a warning, not an error"},
+  {"expect": ".connection .badge.warn", "contains": "Required (mutual TLS)"},
+  {"expect": ".connection", "contains": "Required (mutual TLS)"},
+  {"expect": ".connection", "contains": "dvool Demo Root CA"},
+  {"expect": ".cert", "count": 2, "note": "the chain is shown despite the failed handshake"},
+  {"screenshot": "mtls"}
+]}
