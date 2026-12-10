@@ -112,7 +112,9 @@ func Text(md string) string {
 		}
 		out = append(out, strings.TrimRight(line, " "))
 	}
-	text := strings.TrimSpace(strings.Join(out, "\n"))
+	// Only blank lines are trimmed: a code block's indent on the first line
+	// stays.
+	text := strings.Trim(strings.Join(out, "\n"), "\n")
 	return reBlanks.ReplaceAllString(text, "\n\n") + "\n"
 }
 
@@ -121,7 +123,7 @@ func Text(md string) string {
 func Block(title, body string) string {
 	var b strings.Builder
 	b.WriteString("\n" + strings.ToUpper(title) + "\n")
-	for _, line := range strings.Split(strings.TrimSpace(body), "\n") {
+	for _, line := range strings.Split(strings.Trim(body, "\n"), "\n") {
 		if line != "" {
 			line = "  " + line
 		}
