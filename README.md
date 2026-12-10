@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/leegorek/dvool/actions/workflows/ci.yml"><img src="https://github.com/leegorek/dvool/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/leegorek/dvool/releases"><img src="https://img.shields.io/github/v/release/leegorek/dvool" alt="latest release"></a>
   <img src="https://img.shields.io/github/go-mod/go-version/leegorek/dvool" alt="Go version">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/leegorek/dvool" alt="MIT license"></a>
@@ -156,6 +157,9 @@ machine and run without a C library or runtime on the target.
 ```sh
 make check   # gofmt, go vet, build, all tests
 ```
+
+GitHub Actions runs the same checks, plus `make cross`, on pull requests and
+on `main` (`.github/workflows/ci.yml`).
 
 ```
 main.go              server, tool registry

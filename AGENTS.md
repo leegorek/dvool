@@ -12,6 +12,7 @@
 - frontend: plain HTML/CSS/JS, no framework, no build step
 - UI embedded in the binary via `embed`; ships as one static binary
 - build: Makefile (`run`, `build`, `cross` for linux/darwin amd64/arm64, `check` = Definition of Done checks, also in the release workflow); `CGO_ENABLED=0` and `-trimpath` for all builds, so binaries are static
+- CI: `.github/workflows/ci.yml` runs `make check` and `make cross` on pull requests and pushes to `main` (badge in `README.md`)
 - release: GoReleaser in GitHub Actions (`.github/workflows/release.yml`, `.goreleaser.yaml`); a pushed tag `v*` tests, builds and publishes a GitHub Release: `.deb` + `.rpm` (linux amd64/arm64, `/usr/bin/dvool`), `tar.gz` for all four targets, `checksums.txt`; output in `dist/` (git-ignored)
 
 ## Layout

@@ -1,0 +1,28 @@
+# Runs the Definition of Done checks (make check: gofmt, vet, build, tests)
+# and builds all four release targets, on pull requests and on main.
+# Releases: release.yml (a pushed v* tag).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Check
+        run: make check
+
+      - name: Cross-build (linux, darwin × amd64, arm64)
+        run: make cross
