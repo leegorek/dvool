@@ -1,0 +1,12 @@
+{"page": "/__NAME__/", "steps": [
+  {"click": "#run"},
+  {"expect": "#error", "contains": "no input"},
+  {"type": "one two\nthree", "into": "#input"},
+  {"key": "Enter", "mods": ["ctrl"]},
+  {"expect": "#error", "count": 0},
+  {"expect": "#results .result", "contains": "3 words"},
+  {"screenshot": "result"},
+  {"click": "#clear"},
+  {"expect": "#results .result", "count": 0},
+  {"expect": "#input", "value": "", "focused": true}
+]}

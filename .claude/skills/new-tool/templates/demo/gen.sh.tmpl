@@ -1,0 +1,14 @@
+#!/bin/sh
+# Generates demo input for __NAME__ into demo/__NAME__/local/ (git-ignored).
+# All data is made up.
+#
+#   sh demo/__NAME__/gen.sh
+set -eu
+
+out="$(cd "$(dirname "$0")" && pwd)/local"
+mkdir -p "$out"
+
+# SCAFFOLD: write files that show what the tool does, good and bad cases.
+printf 'one two three\nfour five\n' > "$out/sample.txt"
+
+echo "demo files in $out"

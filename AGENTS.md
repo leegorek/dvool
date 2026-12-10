@@ -44,6 +44,7 @@ tools/<name>/uitest/ the tool's UI scenarios (`*.json`), see `dev/uitest.py`
 dev/uicheck.sh       builds + starts dvool on :8099, runs uishot desktop/phone × light/dark and the tool's scenarios desktop/phone, stops it (runs outside the sandbox: `excludedCommands`; only as a command of its own, nothing chained)
 docs/                README images (`docs/<name>.png`, made with `dev/uishot.py` from demo data)
 .claude/skills/review/   `/review [tool] [deep]`: state review of dvool or one tool → numbered findings for TODO.md
+.claude/skills/new-tool/ `/new-tool <name>`: scaffold.py + templates/ for a new tool, then the steps to make it real
 .claude/agents/verifier.md  security + bug check (secrets, untrusted input, fuzzing, UI, guard); run by `/review … deep`
 .claude/agents/tester.md    checks a tool works as its README says (DoD, demos, README examples, `dev/uicheck.sh`); model sonnet; run after a feature
 .claude/settings.json       permissions (git commit asks; push, PR merge and destructive git denied), sandbox, hooks
@@ -53,16 +54,9 @@ API routes           /api/<name>/...
 ```
 
 ## Adding a New Tool
-1. create `tools/<name>/` package with `Register(mux)` (+ `Run` for a command line; HTTP handler and `Run` share one parse function), `README.md`, `AGENTS.md` (+ one-line `CLAUDE.md` with `@AGENTS.md`), `TODO.md`
-   - `README.md` shape: `# title` + short intro, then `## Input`, `## Output`, `## Command line`, `## Web UI` (brief, simple Markdown: lists, code blocks), then `## Details` / `## Limits` for the long form
-   - embed the README in the package and build `-h` from it with `internal/help`; a test checks `help.Required` sections exist
-2. create `web/<name>/` UI (page includes `/nav.js` and `<aside id="sidebar">`; `/help.js` after `/icons.js` for the Help button, which needs an `<h1>` in `<main>`)
-3. add the tool to the registry in `main.go` (`Readme`: the embedded README, served as the UI help; `Icon`: a name from `web/icons.js`; add one there if needed)
-4. add `demo/<name>/gen.sh` (writes to `demo/<name>/local/`) + `README.md` if the tool takes input
-5. add one line to "Tools" below
-
-TODO (later): once there are ~3 tools, turn this checklist into a project skill
-(`.claude/skills/new-tool/`) that scaffolds a tool in one command.
+- `/new-tool <name>` (`.claude/skills/new-tool/`): `scaffold.py` makes a working placeholder tool from `templates/` (package with `Register` + `Run` sharing `Process`, embedded `README.md` for `-h` and the Help panel, `AGENTS.md` + one-line `CLAUDE.md`, `TODO.md`, tests, UI page, UI scenario, demo `gen.sh`), registers it in `main.go` and lists it in "Tools" below; `SKILL.md` lists what to fill in
+- without Claude Code: run `scaffold.py` the same way (Python 3, from the repository root)
+- `README.md` shape: `# name — title` + short intro, then `## Input`, `## Output`, `## Command line`, `## Web UI` (brief, the built-in help), then `## API`, `## Details`, `## Limits`
 
 ## Tools
 Single source of truth for the tool list is the registry in `main.go`; details live in each `tools/<name>/README.md`.
