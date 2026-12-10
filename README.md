@@ -43,7 +43,8 @@ Type `host:port` (443 by default) and see what the server presents, like
 - **Resolves** the host with this system's resolver, or with a DNS server
   you give (internal or split-horizon DNS)
 - **Checks** whether this system trusts the chain, whether the certificate
-  is valid for the name, and flags TLS 1.0 / 1.1
+  is valid for the name, and flags TLS 1.0 / 1.1 (`-versions` tests each
+  version the server accepts)
 - **Same chain view as cerxplorer**: expiry, links, every field, PEM
 - `-pem` prints the chain the server sent, `-check` exits 1 on problems
 
@@ -104,8 +105,9 @@ misordered, mismatched — to `demo/cerxplorer/local/`. Its
 [README](demo/cerxplorer/README.md) says what each one shows.
 
 `demo/sslxplorer/gen.sh` and `serve.sh` run local TLS endpoints
-(127.0.0.1:9441–9447) with a complete chain, a missing intermediate, an
-expired certificate, a wrong name and mutual TLS; see its
+(127.0.0.1:9441–9449) with a complete chain, a missing intermediate, an
+expired certificate, a wrong name, mutual TLS and STARTTLS (SMTP,
+PostgreSQL); see its
 [README](demo/sslxplorer/README.md).
 
 ## Portable binaries

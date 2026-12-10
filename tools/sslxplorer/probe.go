@@ -50,6 +50,13 @@ type Request struct {
 	// store, for this probe only: PEM, base64 DER or a PKCS#7 bundle, as
 	// cerxplorer reads them.
 	CA string `json:"ca,omitempty"`
+	// StartTLS is the plain-text protocol to speak before the TLS handshake:
+	// smtp, imap, pop3, ftp, ldap or postgres; "none" for direct TLS; empty
+	// or "auto" picks it by port (25, 587, 143, 110, 21, 389, 5432).
+	StartTLS string `json:"starttls,omitempty"`
+	// Versions also tests each TLS version (1.0 to 1.3) with a handshake of
+	// its own: up to 3 more connections, with their own timeout.
+	Versions bool `json:"versions,omitempty"`
 }
 
 // Result is what the endpoint presented. Certs are the certificates the
@@ -61,6 +68,7 @@ type Result struct {
 	DNS         string                `json:"dns,omitempty"`      // DNS server asked (IP:port); "" = the system resolver
 	Resolved    []string              `json:"resolved,omitempty"` // addresses the host resolved to (sorted); none for an IP target
 	Address     string                `json:"address,omitempty"`  // IP:port that answered
+	StartTLS    string                `json:"starttls,omitempty"` // protocol spoken before the handshake, "" for direct TLS
 	SNI         string                `json:"sni,omitempty"`      // server name sent, "" for none
 	Protocol    string                `json:"protocol,omitempty"`
 	Cipher      string                `json:"cipher,omitempty"`
@@ -69,6 +77,7 @@ type Result struct {
 	HandshakeMS int64                 `json:"handshakeMs"`
 	Checks      []cerxplorer.Check    `json:"checks,omitempty"`
 	ExtraCAs    []string              `json:"extraCAs,omitempty"`  // names of the extra CAs given, trusted besides the system's
+	Versions    []VersionResult       `json:"versions,omitempty"`  // with Request.Versions: each TLS version, accepted or not
 	ClientCAs   []string              `json:"clientCAs,omitempty"` // CAs the server accepts client certificates from, when it asked for one
 	Certs       []cerxplorer.CertInfo `json:"certs,omitempty"`
 	Error       string                `json:"error,omitempty"`
@@ -158,12 +167,33 @@ func Probe(ctx context.Context, r Request) Result {
 
 // probe is Probe with the roots to verify against; nil means the system's.
 func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
+	res := probeOnce(ctx, r, roots)
+	if r.Versions {
+		res = withVersions(ctx, res, requestTimeout(r))
+	}
+	return res
+}
+
+// requestTimeout is the request's timeout: default 10 s, at most maxTimeout.
+func requestTimeout(r Request) time.Duration {
+	if r.TimeoutSec > 0 {
+		return min(time.Duration(r.TimeoutSec)*time.Second, maxTimeout)
+	}
+	return defaultTimeout
+}
+
+// probeOnce is the main probe: one connection and handshake.
+func probeOnce(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	host, port, err := parseTarget(r.Target)
 	if err != nil {
 		return Result{Target: strings.TrimSpace(r.Target), Error: err.Error()}
 	}
+	proto, port, err := pickStartTLS(r.StartTLS, port)
+	if err != nil {
+		return Result{Target: strings.TrimSpace(r.Target), Error: err.Error()}
+	}
 	target := net.JoinHostPort(host, port)
-	res := Result{Target: target}
+	res := Result{Target: target, StartTLS: proto}
 
 	// Extra CAs are read before connecting, so a bad one fails fast.
 	extra, err := parseCA(r.CA)
@@ -191,11 +221,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	}
 	res.SNI = sni
 
-	timeout := defaultTimeout
-	if r.TimeoutSec > 0 {
-		timeout = min(time.Duration(r.TimeoutSec)*time.Second, maxTimeout)
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout(r))
 	defer cancel()
 
 	addrs := []string{target}
@@ -227,6 +253,17 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	}
 	defer raw.Close()
 	res.Address = raw.RemoteAddr().String()
+	if proto != "" {
+		dl, _ := ctx.Deadline()
+		if err := startTLS(raw, proto, dl); err != nil {
+			res.Error = err.Error()
+			return res
+		}
+	}
+	alpn := []string{"h2", "http/1.1"}
+	if proto != "" {
+		alpn = nil // not HTTP
+	}
 
 	// The chain is verified below, after the handshake, so that an
 	// untrusted or mismatched certificate is still shown. It is kept as
@@ -237,7 +274,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 		ServerName:         sni,
 		InsecureSkipVerify: true,
 		MinVersion:         tls.VersionTLS10, // to see (and flag) old servers
-		NextProtos:         []string{"h2", "http/1.1"},
+		NextProtos:         alpn,
 		VerifyPeerCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
 			for _, der := range rawCerts {
 				if c, err := x509.ParseCertificate(der); err == nil {
@@ -276,7 +313,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	if err != nil && (asked == nil || len(res.sent) == 0) {
 		// A refusal for want of a client certificate is the client
 		// certificate check's warning, not an error: the chain was sent.
-		res.Error = "TLS handshake failed: " + dialError(err)
+		res.Error = "TLS handshake failed: " + handshakeError(err)
 		if asked != nil {
 			res.Error = "TLS handshake failed: the server requires a client certificate (" + dialError(err) + ")"
 		}
@@ -450,10 +487,12 @@ func protocolCheck(v uint16) cerxplorer.Check {
 
 // dial connects to the first of addrs that answers. Like net.Dialer with
 // several addresses, each attempt gets an equal share of the time left, so
-// one that hangs does not use up the timeout.
+// one that hangs does not use up the timeout. When several fail, the error
+// lists each address with its reason.
 func dial(ctx context.Context, addrs []string) (net.Conn, error) {
 	var d net.Dialer
 	var err error
+	var failed []string
 	for i, a := range addrs {
 		actx := ctx
 		if dl, ok := ctx.Deadline(); ok && i < len(addrs)-1 {
@@ -465,11 +504,30 @@ func dial(ctx context.Context, addrs []string) (net.Conn, error) {
 		if c, err = d.DialContext(actx, "tcp", a); err == nil {
 			return c, nil
 		}
+		failed = append(failed, a+": "+shortDialError(err))
 		if ctx.Err() != nil {
 			break
 		}
 	}
+	if len(failed) > 1 {
+		// Each address failed on its own: say why for each, not only the
+		// last (e.g. IPv4 timed out, then IPv6 is unreachable).
+		return nil, errors.New(strings.Join(failed, "; "))
+	}
 	return nil, err
+}
+
+// shortDialError is one address's failure: "timed out", or the system's
+// reason without Go's "dial tcp <addr>:" prefix.
+func shortDialError(err error) string {
+	if msg := dialError(err); msg == "timed out" {
+		return msg
+	}
+	var oe *net.OpError
+	if errors.As(err, &oe) && oe.Err != nil {
+		return oe.Err.Error()
+	}
+	return err.Error()
 }
 
 // parseDNS checks a DNS server given as "IP", "IP:port" or "[IPv6]:port"
@@ -537,6 +595,16 @@ func sortIPs(ips []net.IPAddr) []string {
 	return out
 }
 
+// handshakeError explains a failed handshake. A server that just closes
+// the connection (EOF) often speaks only old SSL/TLS versions or ciphers
+// that Go does not offer.
+func handshakeError(err error) string {
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return "the server closed the connection (it may accept only SSL/TLS versions or ciphers that dvool does not offer)"
+	}
+	return dialError(err)
+}
+
 // dialError shortens Go's network errors: the deadline is the timeout.
 func dialError(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) {
@@ -549,7 +617,8 @@ func dialError(err error) string {
 	return err.Error()
 }
 
-// parseTarget splits a target into host and port (default 443). It accepts
+// parseTarget splits a target into host and port ("" when not given; the
+// caller picks the default, see pickStartTLS). It accepts
 // "host", "host:port", "[IPv6]:port", a bare IPv6 address and URLs
 // ("https://host:8443/path"); a path without a scheme ("host/path") is
 // dropped too.
@@ -570,14 +639,14 @@ func parseTarget(s string) (host, port string, err error) {
 	if h, p, err := net.SplitHostPort(s); err == nil {
 		host, port = h, p
 	} else if ip := net.ParseIP(strings.Trim(s, "[]")); ip != nil {
-		host, port = ip.String(), "443"
+		host, port = ip.String(), ""
 	} else {
-		host, port = s, "443"
+		host, port = s, ""
 	}
 	if host == "" || strings.ContainsAny(host, " \t\r\n:[]@") && net.ParseIP(host) == nil || len(host) > 253 {
 		return "", "", fmt.Errorf("%q is not a host name or IP address", host)
 	}
-	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+	if n, err := strconv.Atoi(port); port != "" && (err != nil || n < 1 || n > 65535) {
 		return "", "", fmt.Errorf("port %q is not a number from 1 to 65535", port)
 	}
 	return host, port, nil

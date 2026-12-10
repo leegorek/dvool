@@ -22,15 +22,15 @@ import (
 
 func TestParseTarget(t *testing.T) {
 	for _, tc := range []struct{ in, host, port string }{
-		{"example.com", "example.com", "443"},
+		{"example.com", "example.com", ""},
 		{" example.com:8443 ", "example.com", "8443"},
-		{"https://example.com/path?q=1", "example.com", "443"},
+		{"https://example.com/path?q=1", "example.com", ""},
 		{"https://example.com:9443/", "example.com", "9443"},
-		{"example.com/path", "example.com", "443"},
-		{"192.0.2.1", "192.0.2.1", "443"},
+		{"example.com/path", "example.com", ""},
+		{"192.0.2.1", "192.0.2.1", ""},
 		{"192.0.2.1:636", "192.0.2.1", "636"},
-		{"2001:db8::1", "2001:db8::1", "443"},
-		{"[2001:db8::1]", "2001:db8::1", "443"},
+		{"2001:db8::1", "2001:db8::1", ""},
+		{"[2001:db8::1]", "2001:db8::1", ""},
 		{"[2001:db8::1]:8443", "2001:db8::1", "8443"},
 	} {
 		host, port, err := parseTarget(tc.in)
@@ -433,5 +433,42 @@ func TestProbeDNS(t *testing.T) {
 	res = probe(context.Background(), Request{Target: target(srv), DNS: "dns.example.com"}, trusting(srv))
 	if !strings.Contains(res.Error, "not an IP address") {
 		t.Errorf("bad DNS server: error %q", res.Error)
+	}
+}
+
+// TestDialErrors: with several addresses each failure is listed; with one,
+// Go's error is kept.
+func TestDialErrors(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, err := dial(ctx, []string{"127.0.0.1:1", "127.0.0.1:2"})
+	want := "127.0.0.1:1: connect: connection refused; 127.0.0.1:2: connect: connection refused"
+	if err == nil || err.Error() != want {
+		t.Errorf("two addresses: %v; want %q", err, want)
+	}
+	if _, err := dial(ctx, []string{"127.0.0.1:1"}); err == nil || !strings.Contains(err.Error(), "dial tcp 127.0.0.1:1") {
+		t.Errorf("one address: %v", err)
+	}
+}
+
+// TestProbeHandshakeEOF: a server that reads the ClientHello and closes
+// gets an explanation instead of a bare EOF.
+func TestProbeHandshakeEOF(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		c, err := ln.Accept()
+		if err != nil {
+			return
+		}
+		c.Read(make([]byte, 4096))
+		c.Close()
+	}()
+	res := Probe(context.Background(), Request{Target: ln.Addr().String()})
+	if want := "TLS handshake failed: the server closed the connection"; !strings.HasPrefix(res.Error, want) {
+		t.Errorf("error %q; want it to start with %q", res.Error, want)
 	}
 }

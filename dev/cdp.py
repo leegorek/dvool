@@ -10,6 +10,7 @@ KEYS = {
     "Enter": ("Enter", 13, "\r"), "Escape": ("Escape", 27, ""), "Tab": ("Tab", 9, ""),
     "Delete": ("Delete", 46, ""), "Backspace": ("Backspace", 8, ""), "F2": ("F2", 113, ""),
     " ": ("Space", 32, " "), "ArrowLeft": ("ArrowLeft", 37, ""), "ArrowRight": ("ArrowRight", 39, ""),
+    "ArrowUp": ("ArrowUp", 38, ""), "ArrowDown": ("ArrowDown", 40, ""),
     "Home": ("Home", 36, ""), "End": ("End", 35, ""),
 }
 MODS = {"alt": 1, "ctrl": 2, "meta": 4, "shift": 8}

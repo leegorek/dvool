@@ -9,8 +9,10 @@
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field.target { flex: 2 1 280px; }
 .field.sni, .field.dns { flex: 1 1 200px; }
+.field.starttls { flex: 0 1 160px; }
+.field select { width: 100%; font: inherit; font-size: 13px; }
 
-.field input {
+.field input, .field select {
   padding: 8px 10px;
   border: 1px solid var(--border-strong);
   border-radius: 7px;
@@ -19,7 +21,7 @@
   font-size: 13px;
   min-width: 0;
 }
-.field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.field input:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .pane .hint { margin: 8px 0 0; }
 
 .results:not(:empty) { margin-top: 26px; }
@@ -37,3 +39,6 @@
   width: fit-content;
 }
 .extra-ca textarea { margin-top: 6px; min-height: 110px; }
+
+/* "Test each TLS version" next to the buttons. */
+.actions .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; cursor: pointer; }
