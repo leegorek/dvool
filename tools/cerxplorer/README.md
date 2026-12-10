@@ -64,7 +64,7 @@ CERXPLORER_PASSWORD=changeit dvool cerxplorer -out certs/ -key keystore.p12  # s
 
 The password for keystores (`.p12`, `.pfx`, `.jks`) comes from the
 environment variable `CERXPLORER_PASSWORD`, so it stays out of shell history
-and process lists.
+and process lists. Flags may come before or after the file.
 
 ### More about the options
 

@@ -44,7 +44,8 @@ Replace every `SCAFFOLD` note (`grep -rn SCAFFOLD tools/<name> web/<name> demo/<
   functions with tests. The handler and `Run` only call `Process`.
 - `cli.go`: flags (each one in `usageLine` and the README's Command line,
   `TestReadmeMentionsFlags` checks); the text output; `-check` if the tool
-  can find problems (exit 1).
+  can find problems (exit 1). Keep `cli.Parse` (flags before or after the
+  file or target).
 - `README.md`: `# name — title` + short intro, then `## Input`, `## Output`,
   `## Command line`, `## Web UI` (brief; they are the built-in help: only
   `###`, paragraphs, `- ` lists, code blocks, inline code, bold), then
