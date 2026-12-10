@@ -48,6 +48,10 @@ func TestText(t *testing.T) {
 	if got, want := Text(Section(sample, Output)), "Table:\n\none row\n"; got != want {
 		t.Errorf("Text(output) = %q, want %q", got, want)
 	}
+	// A code block at the start keeps the indent on its first line too.
+	if got, want := Text("\n```\na\nb\n```\n\n- c\n"), "  a\n  b\n\n- c\n"; got != want {
+		t.Errorf("Text(code first) = %q, want %q", got, want)
+	}
 }
 
 func TestBrief(t *testing.T) {
@@ -60,5 +64,8 @@ func TestBrief(t *testing.T) {
 func TestBlock(t *testing.T) {
 	if got, want := Block("Input", "a\n\n  b\n"), "\nINPUT\n  a\n\n    b\n"; got != want {
 		t.Errorf("Block = %q, want %q", got, want)
+	}
+	if got, want := Block("Command line", "\n  a\n  b\n"), "\nCOMMAND LINE\n    a\n    b\n"; got != want {
+		t.Errorf("Block(indented first line) = %q, want %q", got, want)
 	}
 }
