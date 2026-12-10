@@ -1,0 +1,21 @@
+{"page": "/secreator/", "note": "needs demo/secreator/gen.sh", "steps": [
+  {"type": "web-tls", "into": "#name"},
+  {"focus": "#type"},
+  {"key": "ArrowDown"},
+  {"expect": "#type", "value": "kubernetes.io/tls"},
+  {"expect": ".row", "count": 3, "note": "TLS gives tls.crt, tls.key, ca.crt"},
+  {"file": "demo/secreator/local/tls.crt", "into": ".row:nth-child(1) .value"},
+  {"file": "demo/secreator/local/other.key", "into": ".row:nth-child(2) .value"},
+  {"file": "demo/secreator/local/ca.crt", "into": ".row:nth-child(3) .value"},
+  {"click": "#create"},
+  {"expect": "#error", "contains": "does not match the leaf certificate"},
+  {"expect": ".checks .badge.error", "count": 1},
+  {"expect": ".yaml", "count": 0},
+  {"file": "demo/secreator/local/tls.key", "into": ".row:nth-child(2) .value"},
+  {"click": "#create"},
+  {"expect": "#error", "count": 0},
+  {"expect": ".checks .badge.ok", "count": 3},
+  {"expect": ".checks", "contains": "matches www.dvool.demo"},
+  {"expect": ".yaml", "contains": "type: kubernetes.io/tls"},
+  {"screenshot": "tls"}
+]}

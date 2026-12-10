@@ -1,0 +1,270 @@
+package secreator
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/pem"
+	"fmt"
+	"regexp"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/leegorek/dvool/tools/cerxplorer"
+)
+
+// tlsChecks checks a TLS Secret's data with cerxplorer: tls.crt holds PEM
+// certificates, leaf first; tls.key is one private key, the leaf's; ca.crt,
+// when given, holds PEM certificates. An expired leaf or a broken chain is
+// a warning (the Secret is still made); anything else wrong is an error.
+func tlsChecks(data map[string][]byte) []Check {
+	var out []Check
+	certs, err := cerxplorer.ParsePEMChain(string(data["tls.crt"]))
+	if err != nil || len(certs) == 0 {
+		return []Check{{Name: "tls.crt", Status: "error", Result: "no PEM certificate found (tls.crt must be PEM, leaf first)"}}
+	}
+	infos := cerxplorer.Describe(certs)
+	leaf := infos[0]
+	until, _, _ := strings.Cut(leaf.NotAfter, " ") // the date is enough
+	c := Check{Name: "tls.crt", Status: "ok", Result: fmt.Sprintf("%s, %s until %s", plural(len(certs), "certificate"), name(leaf), until)}
+	if leaf.Status != "ok" {
+		c.Status, c.Result = "warn", fmt.Sprintf("%s: %s", name(leaf), leaf.Validity)
+	}
+	for _, in := range infos {
+		if in.LinkStatus == "error" {
+			c.Status, c.Result = "warn", fmt.Sprintf("certificate #%d (%s): %s", in.Index, name(in), in.Link)
+			break
+		}
+	}
+	out = append(out, c)
+
+	keys := cerxplorer.CheckKeys(string(data["tls.key"]), certs[:1])
+	k := Check{Name: "tls.key"}
+	switch {
+	case len(keys) == 0:
+		k.Status, k.Result = "error", "no private key found (PEM: PRIVATE KEY, RSA PRIVATE KEY or EC PRIVATE KEY)"
+	case len(keys) > 1:
+		k.Status, k.Result = "error", fmt.Sprintf("%d private keys; tls.key holds one", len(keys))
+	case keys[0].Status != "ok":
+		k.Status, k.Result = "error", keys[0].Key+": "+strings.TrimSuffix(keys[0].Result, ".")
+		if strings.HasPrefix(keys[0].Result, "Does not match") {
+			k.Result = keys[0].Key + ": does not match the leaf certificate in tls.crt"
+		}
+	default:
+		k.Status, k.Result = "ok", keys[0].Key+", matches "+name(leaf)
+	}
+	out = append(out, k)
+
+	if ca, ok := data["ca.crt"]; ok {
+		cas, err := cerxplorer.ParsePEMChain(string(ca))
+		if err != nil || len(cas) == 0 {
+			out = append(out, Check{Name: "ca.crt", Status: "error", Result: "no PEM certificate found"})
+		} else {
+			out = append(out, Check{Name: "ca.crt", Status: "ok", Result: plural(len(cas), "certificate") + ": " + name(cerxplorer.Describe(cas)[0])})
+		}
+	}
+	return out
+}
+
+// name is how a certificate is called in a check: its CN, else its subject.
+func name(c cerxplorer.CertInfo) string {
+	if c.CommonName != "" {
+		return c.CommonName
+	}
+	return c.Subject
+}
+
+func plural(n int, word string) string {
+	if n == 1 {
+		return "1 " + word
+	}
+	return fmt.Sprintf("%d %ss", n, word)
+}
+
+// Input is one file or paste for Split, with its keystore password and an
+// optional name (a file name) for messages.
+type Input struct {
+	Data     []byte
+	Password string
+	Name     string
+}
+
+// SplitResult is the PEM text for tls.crt, tls.key and ca.crt, or an error;
+// NeedPassword lists the inputs (from 1) whose keystore did not open for
+// want of its password or with a wrong one.
+type SplitResult struct {
+	cerxplorer.Files
+	NeedPassword []int `json:"needPassword,omitempty"`
+}
+
+// piece is one part of an input that Split parses on its own.
+type piece struct {
+	data     []byte
+	password string
+	input    int // 1-based input it came from
+	label    string
+}
+
+// Split takes the files or pastes that hold a TLS setup (PEM files or a
+// bundle, PKCS#12 or JKS keystore opened with password, truststore, a
+// Secret, base64 of any) and splits them with cerxplorer. All PEM inputs
+// are read as one (tls.crt, tls.key and ca.crt as three files). The one
+// part with the leaf's private key gives tls.crt (leaf and intermediates)
+// and tls.key. ca.crt holds the certificates of the parts without a key
+// (truststores, CA files), each once and none from tls.crt; with no such
+// part, the roots found beside the key. A pasted text without PEM or YAML
+// may hold several base64 blobs, separated by an empty line.
+//
+// Each input has its own keystore password; an input without one uses the
+// first password given (one password for a keystore and truststore).
+func Split(inputs []Input) SplitResult {
+	first := ""
+	for _, in := range inputs {
+		if in.Password != "" {
+			first = in.Password
+			break
+		}
+	}
+	var pieces []piece
+	pemAt := -1 // the piece all PEM text goes into
+	var pemLabels []string
+	for i, in := range inputs {
+		if in.Password == "" {
+			in.Password = first
+		}
+		label := in.Name
+		if label == "" {
+			label = fmt.Sprintf("input #%d", i+1)
+		}
+		parts := splitPaste(in.Data)
+		for j, d := range parts {
+			l := label
+			if len(parts) > 1 {
+				l = fmt.Sprintf("%s, part #%d", label, j+1)
+			}
+			if isPEM(d) {
+				pemLabels = append(pemLabels, l)
+				if pemAt >= 0 {
+					p := &pieces[pemAt]
+					p.data = append(append(p.data, '\n'), d...)
+					p.label = strings.Join(pemLabels, " + ")
+					continue
+				}
+				pemAt = len(pieces)
+				d = append([]byte(nil), d...)
+			}
+			pieces = append(pieces, piece{data: d, password: in.Password, input: i + 1, label: l})
+		}
+	}
+
+	var out SplitResult
+	var trust, keyCA []string
+	trusted := false
+	keyFrom := ""
+	for _, p := range pieces {
+		where := ""
+		if len(pieces) > 1 {
+			where = p.label + ": "
+		}
+		in, binary := asText(p.data)
+		res := cerxplorer.Parse(cerxplorer.Request{Input: in, Binary: binary, Password: p.password})
+		for _, st := range res.Stores {
+			if st.Status == "warn" || st.Result == "Wrong password" {
+				out.NeedPassword = append(out.NeedPassword, p.input)
+				if out.Error == "" {
+					out.Error = where + st.Result
+				}
+				break
+			}
+		}
+		if out.Error != "" {
+			continue // collect every input that needs a password
+		}
+		f := res.Files(true)
+		if f.Error != "" && res.Save != nil && !res.Save.Key {
+			f = res.Files(false) // no key for a leaf: CA certificates (a truststore)
+		}
+		switch {
+		case f.Error != "":
+			return SplitResult{Files: cerxplorer.Files{Error: where + f.Error}}
+		case f.TLSKey == "": // a truststore, or CA certificates
+			trusted = true
+			trust = append(trust, pemBlocks(f.TLSCrt)...)
+			trust = append(trust, pemBlocks(f.CACrt)...)
+		case keyFrom != "":
+			return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("%s and %s both hold a private key; give one keystore (or key and chain) and any truststores", keyFrom, p.label)}}
+		default:
+			keyFrom = p.label
+			out.TLSCrt, out.TLSKey = f.TLSCrt, f.TLSKey
+			keyCA = pemBlocks(f.CACrt)
+		}
+	}
+	if out.Error != "" {
+		return SplitResult{Files: cerxplorer.Files{Error: out.Error}, NeedPassword: out.NeedPassword}
+	}
+	if keyFrom == "" {
+		return SplitResult{Files: cerxplorer.Files{Error: "no private key that matches a leaf certificate"}}
+	}
+	ca := keyCA
+	if trusted {
+		ca = trust
+	}
+	seen := map[string]bool{}
+	for _, c := range pemBlocks(out.TLSCrt) {
+		seen[c] = true
+	}
+	for _, c := range ca {
+		if !seen[c] {
+			seen[c] = true
+			out.CACrt += c
+		}
+	}
+	return out
+}
+
+// isPEM tells text with a PEM block from a keystore, base64 or a Secret.
+func isPEM(data []byte) bool {
+	return utf8.Valid(data) && bytes.Contains(data, []byte("-----BEGIN"))
+}
+
+// pemBlocks returns each PEM block of text, re-encoded alike.
+func pemBlocks(text string) []string {
+	var out []string
+	rest := []byte(text)
+	for {
+		var b *pem.Block
+		if b, rest = pem.Decode(rest); b == nil {
+			return out
+		}
+		out = append(out, string(pem.EncodeToMemory(b)))
+	}
+}
+
+// splitPaste splits a text of base64 blobs separated by empty lines; PEM,
+// a Secret (YAML or JSON) or binary data stays whole.
+func splitPaste(data []byte) [][]byte {
+	s := string(data)
+	if !utf8.Valid(data) || strings.Contains(s, "-----BEGIN") || strings.ContainsAny(s, ":{") {
+		return [][]byte{data}
+	}
+	var out [][]byte
+	for _, part := range blankLines.Split(s, -1) {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, []byte(part))
+		}
+	}
+	if len(out) == 0 {
+		return [][]byte{data}
+	}
+	return out
+}
+
+var blankLines = regexp.MustCompile(`\r?\n[ \t]*\r?\n`)
+
+// asText returns a file's content as cerxplorer reads it: text as it is,
+// binary (not UTF-8, or with a NUL byte) as base64, with binary = true.
+func asText(data []byte) (string, bool) {
+	if utf8.Valid(data) && bytes.IndexByte(data, 0) < 0 {
+		return string(data), false
+	}
+	return base64.StdEncoding.EncodeToString(data), true
+}

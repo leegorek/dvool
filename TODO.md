@@ -7,4 +7,3 @@ Tool features go in `tools/<name>/TODO.md`. Open work only: the current state is
 ## Next
 
 ## Ideas
-- `secreator`: Kubernetes Secret manifest creator (YAML/JSON), optionally sealed like kubeseal, asking for the sealing key when requested

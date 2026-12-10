@@ -1,0 +1,104 @@
+/* secreator page: the form (fields, data rows, seal box) and the
+   manifests. Shared parts (pane, textarea, actions, error box) come from
+   /style.css; badges, headings and the detail table from /certview.css. */
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.name-field, .ns-field { flex: 1 1 220px; }
+.type-field { flex: 0 1 220px; }
+
+.field input, .field select, .row .key, .seal select {
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 13px;
+  min-width: 0;
+}
+.field select, .seal select { font: inherit; font-size: 13px; }
+.field input:focus, .field select:focus, .row .key:focus, .seal select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.data-title { font-size: 14px; margin: 18px 0 2px; }
+.pane .hint { margin: 0 0 10px; }
+
+/* One row per key: key | value | Open file…, ×. Stacks on phones. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(120px, 220px) 1fr auto;
+  gap: 8px;
+  align-items: start;
+  margin-bottom: 8px;
+}
+.row .key { width: 100%; }
+.row .value { min-height: 38px; padding: 8px 10px; }
+.row .value.binary { color: var(--muted); font-style: italic; }
+.row-actions { display: flex; gap: 6px; }
+#add { align-self: flex-start; } /* .pane is a flex column: do not stretch */
+@media (max-width: 600px) {
+  .row { grid-template-columns: 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+}
+
+/* Seal like kubeseal, and Fill from files or paste (TLS): folded away until
+   needed. */
+.seal { margin-top: 16px; }
+.bundle { margin-bottom: 12px; }
+.seal summary, .bundle summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  width: fit-content;
+}
+.bundle summary { font-size: 13px; }
+.seal .hint, .bundle .hint { margin: 6px 0; }
+.seal textarea, .bundle textarea { min-height: 110px; }
+.seal .scope { font-size: 13px; font-weight: 600; margin-left: 8px; }
+/* Opened files: name, password, × in columns; stacked on phones. */
+.bundle-files {
+  list-style: none; margin: 0 0 8px; padding: 0;
+  display: grid; grid-template-columns: max-content minmax(0, 280px) auto; gap: 6px 8px; align-items: center;
+  font-size: 13px;
+}
+.bundle-files li { display: contents; }
+.bundle-files .file-name { font-family: var(--mono, monospace); overflow-wrap: anywhere; min-width: 0; }
+.bundle-files .remove { justify-self: start; grid-column: 3; } /* keeps its column while the password is hidden */
+@media (max-width: 600px) {
+  .bundle-files { grid-template-columns: minmax(0, 1fr) auto; }
+  .bundle-files .file-name { grid-column: 1 / -1; }
+  .bundle-files .remove { grid-column: 2; }
+}
+#bundle-password, .bundle-files .file-password {
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 12.5px;
+  min-width: 0;
+}
+#bundle-password:focus, .bundle-files .file-password:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+.results:not(:empty) { margin-top: 26px; }
+.results.stale { opacity: 0.45; transition: opacity 0.15s; } /* a run is on its way */
+
+.checks, .manifest { margin-bottom: 26px; }
+.checks .table-wrap .detail { margin: 0; }
+.manifest h2 { flex-wrap: wrap; }
+.manifest h2 .note { font-size: 12.5px; font-weight: 400; color: var(--muted); }
+.manifest .actions { margin: 0 0 8px; }
+
+.yaml {
+  margin: 0;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.45;
+}

@@ -65,6 +65,7 @@ API routes           /api/<name>/...
 Single source of truth for the tool list is the registry in `main.go`; details live in each `tools/<name>/README.md`.
 - cerxplorer - X.509 certificate chain explorer; state and rules in `tools/cerxplorer/AGENTS.md`
 - sslxplorer - TLS endpoint explorer (host:port, STARTTLS → protocol, cipher, chain, trust and name checks); state and rules in `tools/sslxplorer/AGENTS.md`
+- secreator - Kubernetes Secret creator; state and rules in `tools/secreator/AGENTS.md`
 
 ## Current State (dvool shell)
 - Go server on `127.0.0.1:8088`, UI embedded, one static binary (`make build` / `make cross`)

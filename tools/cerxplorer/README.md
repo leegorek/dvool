@@ -302,6 +302,10 @@ yet valid.
   and one keystore is opened at a time. While such a decoding still runs,
   other keystores are not tried (yellow "Not opened: another keystore is
   still being decoded"); try again in a moment.
+- A PKCS#12 truststore whose certificates lack Java's trust marker (made by
+  `openssl pkcs12 -nokeys` without `-jdktrust`) cannot be read; Java does
+  not trust such certificates either. Keystores and truststores from
+  keytool, cert-manager or `-jdktrust` are read.
 - An issuer missing from its chain is looked for in the other chains with at
   most 64 signature checks per input; after that the chain says "Issuer not
   looked for in the other chains". Real inputs need a handful.
