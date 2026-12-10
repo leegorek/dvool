@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/leegorek/dvool/internal/cli"
 	"github.com/leegorek/dvool/internal/help"
 	"github.com/leegorek/dvool/tools/cerxplorer"
 )
@@ -54,7 +55,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage:", usageLine)
 		fmt.Fprintln(stderr, "run \"dvool sslxplorer -h\" for help")
 	}
-	if err := fs.Parse(args); err != nil {
+	pos, err := cli.Parse(fs, args)
+	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			printHelp(stdout, fs)
 			return 0
@@ -62,7 +64,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		shortUsage()
 		return 2
 	}
-	if fs.NArg() != 1 || (*asJSON && *asPEM) || *timeout <= 0 {
+	if len(pos) != 1 || (*asJSON && *asPEM) || *timeout <= 0 {
 		shortUsage()
 		return 2
 	}
@@ -78,7 +80,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	secs := int((*timeout + time.Second - 1) / time.Second) // whole seconds, rounded up
-	res := Probe(context.Background(), Request{Target: fs.Arg(0), SNI: *sni, DNS: *dns, CA: ca, StartTLS: *starttls, Versions: *versions, TimeoutSec: secs})
+	res := Probe(context.Background(), Request{Target: pos[0], SNI: *sni, DNS: *dns, CA: ca, StartTLS: *starttls, Versions: *versions, TimeoutSec: secs})
 
 	switch {
 	case *asJSON:

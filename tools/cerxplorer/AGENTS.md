@@ -53,7 +53,7 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 - layout: summary tables wrap text above 600 px and scroll in their frame on phones; detail tables stack label over value on phones; badges and the Detected pill wrap
 
 ### CLI and API
-- `dvool cerxplorer [-v] [-json] [-check] [-out dir [-key]] [file]` (`cli.go`, `Run`): file or piped stdin; no file and stdin a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret and store lines, summary table, key checks; `-json` = the API's JSON; exit 1 on parse error or `-check` problems, 2 on usage / read error
+- `dvool cerxplorer [-v] [-json] [-check] [-out dir [-key]] [file]` (`cli.go`, `Run`; flags also after the file, `cli.Parse`): file or piped stdin; no file and stdin a terminal → usage, exit 2 (`-` still reads it); text = Detected line, Secret and store lines, summary table, key checks; `-json` = the API's JSON; exit 1 on parse error or `-check` problems, 2 on usage / read error
 - API: `POST /api/cerxplorer/parse` `{input, format?, binary?, password?}` → `{certs, format, keys, stores, secret, save, error}`; `POST /api/cerxplorer/export` same body + `key?` → `Files` `{tls.crt, ca.crt, tls.key, error}`; `POST /api/cerxplorer/save` + `key?`, `dir` → `Saved` `{dir, files, error}` (`readRequest` checks all bodies)
 
 ### Save as PEM (`export.go`)

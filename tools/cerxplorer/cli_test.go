@@ -165,10 +165,13 @@ func TestRun(t *testing.T) {
 		{"binary file", []string{der}, "", 0, "binary file"},
 		{"check ok", []string{"-check", good}, "", 0, "leaf.test"},
 		{"check fails", []string{"-check", bad}, "", 1, "EXPIRED"},
+		{"flag after file", []string{bad, "-check"}, "", 1, "EXPIRED"},
+		{"two files", []string{good, "-v", good}, "", 2, ""},
 		{"no check", []string{bad}, "", 0, "EXPIRED"},
 		{"parse error", []string{junk}, "", 1, ""},
 		{"missing file", []string{filepath.Join(dir, "nope")}, "", 2, ""},
 		{"bad flag", []string{"-nope"}, "", 2, ""},
+		{"bad flag after file", []string{good, "-nope"}, "", 2, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

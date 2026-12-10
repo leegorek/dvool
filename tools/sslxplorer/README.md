@@ -65,7 +65,10 @@ dvool sslxplorer -starttls ldap ldap.example.com
 dvool sslxplorer -versions example.com
 dvool sslxplorer -check -timeout 5s internal.example.com:636
 dvool sslxplorer -pem example.com > chain.pem
+dvool sslxplorer mail.example.com:587 -timeout 2s
 ```
+
+Flags may come before or after the target.
 
 - `-sni name`: server name to send and check against
 - `-dns ip[:port]`: DNS server to resolve the host with (default: this

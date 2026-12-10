@@ -22,7 +22,7 @@ func run(args ...string) (code int, stdout, stderr string) {
 }
 
 func TestRunUsage(t *testing.T) {
-	for _, args := range [][]string{{}, {"a", "b"}, {"-json", "-pem", "a"}, {"-timeout", "0s", "a"}, {"-nope", "a"}} {
+	for _, args := range [][]string{{}, {"a", "b"}, {"-json", "-pem", "a"}, {"-timeout", "0s", "a"}, {"a", "-timeout", "0s"}, {"a", "-json", "-pem"}, {"a", "-v", "b"}, {"-nope", "a"}, {"a", "-nope"}} {
 		if code, _, stderr := run(args...); code != 2 || !strings.Contains(stderr, "usage:") {
 			t.Errorf("Run(%q) = %d, %q; want 2 and the usage", args, code, stderr)
 		}
@@ -54,6 +54,11 @@ func TestRunUntrusted(t *testing.T) {
 	block, rest := pem.Decode([]byte(stdout))
 	if code != 0 || block == nil || block.Type != "CERTIFICATE" || len(bytes.TrimSpace(rest)) != 0 {
 		t.Errorf("-pem = %d:\n%s", code, stdout)
+	}
+
+	code, stdout, _ = run(addr, "-pem")
+	if block, _ := pem.Decode([]byte(stdout)); code != 0 || block == nil {
+		t.Errorf("flag after the target: -pem = %d:\n%s", code, stdout)
 	}
 
 	code, stdout, _ = run("-json", addr)

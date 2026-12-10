@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/leegorek/dvool/internal/cli"
 	"github.com/leegorek/dvool/internal/help"
 )
 
@@ -51,7 +52,8 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "usage:", usageLine)
 		fmt.Fprintln(stderr, "run \"dvool cerxplorer -h\" for help")
 	}
-	if err := fs.Parse(args); err != nil {
+	pos, err := cli.Parse(fs, args)
+	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			printHelp(stdout, fs)
 			return 0
@@ -61,12 +63,16 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	// Nothing piped in and no file: show the usage instead of waiting for
 	// typed input. An explicit "-" still reads the terminal.
-	if fs.NArg() > 1 || (fs.NArg() == 0 && isTerminal(stdin)) || (*withKey && *out == "") {
+	if len(pos) > 1 || (len(pos) == 0 && isTerminal(stdin)) || (*withKey && *out == "") {
 		shortUsage()
 		return 2
 	}
 
-	data, err := readInput(fs.Arg(0), stdin)
+	name := ""
+	if len(pos) == 1 {
+		name = pos[0]
+	}
+	data, err := readInput(name, stdin)
 	if err != nil {
 		fmt.Fprintln(stderr, "cerxplorer:", err)
 		return 2

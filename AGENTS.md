@@ -23,6 +23,7 @@
 
 ```
 main.go              server, tool registry
+internal/cli/        `cli.Parse`: flag parsing that also takes flags after the positional arguments (every tool's `Run`)
 internal/help/       builds a tool's brief help from its README (sections, Markdown → text)
 tools/<name>/        Go package per tool, exposes Register(mux) and optionally Run (CLI)
 tools/<name>/README.md  tool's functional description (user-facing); single source of the built-in help
@@ -69,7 +70,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - requests from other websites refused (`localOnly` in `guard.go`: Host check, JSON-only POST)
 - server timeouts: header 10 s, request 30 s, response 60 s, idle 2 min
 - `dvool -version` prints the version (release tag, else Go build info, else `dev`); the first line of `dvool -h` shows it too
-- command line: `dvool <slug> [args]` calls the tool's `Run` (optional registry field) and exits, no server; `dvool` alone starts the web UI
+- command line: `dvool <slug> [args]` calls the tool's `Run` (optional registry field) and exits, no server; flags may come before or after the target (`cli.Parse`; after `--` all is positional); `dvool` alone starts the web UI
 - help: `dvool help` = `dvool -h`; `dvool help <slug>` = `dvool <slug> -h`; a tool's help page is built from its embedded `README.md` by `internal/help` (intro + chosen `## ` sections, rendered as plain text)
 - UI help: `main.go` serves `GET /api/<slug>/help` for every tool with a `Readme` (Markdown: intro + Input, Output, Web UI, and a pointer to `dvool help <slug>` if the tool has `Run`); `web/help.js` adds a Help button on the title row and a panel under the page description, loads the text on first open, remembers open/closed in `localStorage`, and renders the Markdown subset (h2/h3, paragraphs, lists, code blocks, inline code and bold) with text nodes only
 - home page lists tools as cards (with the tool's icon)
