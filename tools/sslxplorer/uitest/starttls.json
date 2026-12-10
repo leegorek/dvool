@@ -1,16 +1,16 @@
 {"page": "/sslxplorer/", "steps": [
-  {"type": "127.0.0.1:9448", "into": "#target", "note": "SMTP demo endpoint, needs demo/sslxplorer/serve.sh"},
-  {"focus": "#starttls"},
+  {"type": "127.0.0.1:9448", "into": ".panel:not([hidden]) .target", "note": "SMTP demo endpoint, needs demo/sslxplorer/serve.sh"},
+  {"focus": ".panel:not([hidden]) .starttls"},
   {"key": "ArrowDown"},
   {"key": "ArrowDown"},
-  {"expect": "#starttls", "value": "smtp"},
-  {"click": "#connect"},
-  {"expect": "#error", "count": 0},
+  {"expect": ".panel:not([hidden]) .starttls", "value": "smtp"},
+  {"click": ".panel:not([hidden]) .connect"},
+  {"expect": ".panel:not([hidden]) .error-box", "count": 0},
   {"expect": ".connection", "contains": "STARTTLS"},
   {"expect": ".connection", "contains": "smtp"},
   {"expect": ".connection", "contains": "Matches 127.0.0.1"},
   {"expect": ".cert", "count": 2},
   {"screenshot": "smtp"},
-  {"click": "#clear"},
-  {"expect": "#starttls", "value": "auto"}
+  {"click": ".panel:not([hidden]) .clear"},
+  {"expect": ".panel:not([hidden]) .starttls", "value": "auto"}
 ]}

@@ -1,8 +1,8 @@
 {"page": "/sslxplorer/", "steps": [
-  {"type": "127.0.0.1:9447", "into": "#target", "note": "needs demo/sslxplorer/serve.sh"},
+  {"type": "127.0.0.1:9447", "into": ".panel:not([hidden]) .target", "note": "needs demo/sslxplorer/serve.sh"},
   {"key": "Enter"},
   {"expect": ".connection .badge.plain", "contains": "Optional: the server asks for one"},
-  {"expect": "#error", "count": 0},
+  {"expect": ".panel:not([hidden]) .error-box", "count": 0},
   {"expect": ".cert", "count": 2},
   {"screenshot": "optional"}
 ]}

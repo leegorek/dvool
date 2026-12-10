@@ -1,12 +1,12 @@
 {"page": "/sslxplorer/", "steps": [
-  {"type": "127.0.0.1:9441", "into": "#target", "note": "needs demo/sslxplorer/serve.sh (dev/uicheck.sh starts it)"},
+  {"type": "127.0.0.1:9441", "into": ".panel:not([hidden]) .target", "note": "needs demo/sslxplorer/serve.sh (dev/uicheck.sh starts it)"},
   {"key": "Enter"},
   {"expect": ".connection", "count": 1},
   {"expect": ".connection", "contains": "Not trusted"},
   {"expect": ".connection", "contains": "Matches 127.0.0.1"},
   {"expect": ".cert", "count": 2, "note": "leaf + intermediate, as sent"},
   {"screenshot": "chain"},
-  {"type": "localhost:9441", "into": "#target", "note": "a host name: resolved by the system resolver"},
+  {"type": "localhost:9441", "into": ".panel:not([hidden]) .target", "note": "a host name: resolved by the system resolver"},
   {"key": "Enter"},
   {"expect": ".connection", "contains": "Resolved via system resolver"},
   {"expect": ".connection", "contains": "127.0.0.1"}

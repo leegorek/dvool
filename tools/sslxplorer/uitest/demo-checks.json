@@ -1,15 +1,15 @@
 {"page": "/sslxplorer/", "steps": [
-  {"type": "127.0.0.1:9444", "into": "#target", "note": "needs demo/sslxplorer/serve.sh"},
-  {"click": "#connect"},
+  {"type": "127.0.0.1:9444", "into": ".panel:not([hidden]) .target", "note": "needs demo/sslxplorer/serve.sh"},
+  {"click": ".panel:not([hidden]) .connect"},
   {"expect": ".connection", "contains": "Does not match 127.0.0.1"},
-  {"type": "localhost", "into": "#sni"},
+  {"type": "localhost", "into": ".panel:not([hidden]) .sni"},
   {"key": "Enter"},
   {"expect": ".connection", "contains": "Does not match localhost"},
-  {"type": "127.0.0.1:9443", "into": "#target"},
-  {"type": "", "into": "#sni"},
+  {"type": "127.0.0.1:9443", "into": ".panel:not([hidden]) .target"},
+  {"type": "", "into": ".panel:not([hidden]) .sni"},
   {"key": "Enter"},
   {"expect": ".cert .badge.error", "count": 1, "note": "expired leaf"},
-  {"type": "127.0.0.1:9445", "into": "#target"},
+  {"type": "127.0.0.1:9445", "into": ".panel:not([hidden]) .target"},
   {"key": "Enter"},
   {"expect": ".cert", "count": 3, "note": "root sent too"}
 ]}

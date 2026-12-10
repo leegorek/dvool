@@ -1,11 +1,11 @@
 {"page": "/sslxplorer/", "steps": [
-  {"type": "127.0.0.1:9441", "into": "#target", "note": "demo endpoint (openssl s_server), needs demo/sslxplorer/serve.sh"},
-  {"click": "#versions"},
-  {"click": "#connect"},
+  {"type": "127.0.0.1:9441", "into": ".panel:not([hidden]) .target", "note": "demo endpoint (openssl s_server), needs demo/sslxplorer/serve.sh"},
+  {"click": ".panel:not([hidden]) .versions"},
+  {"click": ".panel:not([hidden]) .connect"},
   {"expect": ".connection", "contains": "TLS versions"},
   {"expect": ".connection", "contains": "TLS 1.0 no, TLS 1.1 no, TLS 1.2 yes, TLS 1.3 yes"},
   {"expect": ".connection", "contains": "Accepts TLS 1.2, TLS 1.3"},
   {"screenshot": "versions"},
-  {"click": "#clear"},
+  {"click": ".panel:not([hidden]) .clear"},
   {"expect": ".connection", "count": 0}
 ]}

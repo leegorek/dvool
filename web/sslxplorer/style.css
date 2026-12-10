@@ -7,9 +7,9 @@
   gap: 12px;
 }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.field.target { flex: 2 1 280px; }
-.field.sni, .field.dns { flex: 1 1 200px; }
-.field.starttls { flex: 0 1 160px; }
+.target-field { flex: 2 1 280px; }
+.sni-field, .dns-field { flex: 1 1 200px; }
+.starttls-field { flex: 0 1 160px; }
 .field select { width: 100%; font: inherit; font-size: 13px; }
 
 .field input, .field select {
