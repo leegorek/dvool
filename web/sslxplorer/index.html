@@ -15,7 +15,7 @@
 
   <main>
     <h1>sslxplorer</h1>
-    <p class="sub">Connect to a TLS endpoint and see what it presents. dvool makes one connection to the target, from this machine, and nothing else.</p>
+    <p class="sub">Connect to a TLS endpoint and see what it presents. dvool connects only to the target, from this machine, and to nothing else.</p>
 
     <form class="pane" id="form" autocomplete="off">
       <div class="fields">
@@ -53,6 +53,7 @@
       <div class="actions">
         <button class="primary" id="connect" type="submit">Connect</button>
         <button class="ghost" id="clear" type="button">Clear</button>
+        <label class="check"><input type="checkbox" id="versions"> Test each TLS version <span class="note">(up to 3 more connections)</span></label>
         <span class="note">Enter to connect</span>
         <span class="pill end" id="state" hidden></span>
       </div>

@@ -39,3 +39,6 @@
   width: fit-content;
 }
 .extra-ca textarea { margin-top: 6px; min-height: 110px; }
+
+/* "Test each TLS version" next to the buttons. */
+.actions .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; cursor: pointer; }

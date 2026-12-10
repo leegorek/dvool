@@ -28,7 +28,7 @@ import (
 var Readme string
 
 // usageLine is the one-line synopsis shown in the help and on usage errors.
-const usageLine = "dvool sslxplorer [-sni name] [-dns ip[:port]] [-ca file] [-starttls proto] [-timeout 10s] [-v] [-json | -pem] [-check] host[:port]"
+const usageLine = "dvool sslxplorer [-sni name] [-dns ip[:port]] [-ca file] [-starttls proto] [-versions] [-timeout 10s] [-v] [-json | -pem] [-check] host[:port]"
 
 // Run is the command line entry point: `dvool sslxplorer [flags]
 // host[:port]`. It probes the target like the web UI does and prints the
@@ -43,6 +43,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	dns := fs.String("dns", "", "DNS server (IP or IP:port) that resolves the host (default: this system's resolver)")
 	caFile := fs.String("ca", "", "file with extra CA certificates to trust besides the system's (PEM, DER, PKCS#7)")
 	starttls := fs.String("starttls", startAuto, "protocol before the TLS handshake: auto (by port), none, "+strings.Join(StartTLSProtocols, ", "))
+	versions := fs.Bool("versions", false, "also test each TLS version 1.0 to 1.3 (up to 3 more connections)")
 	timeout := fs.Duration("timeout", defaultTimeout, "time allowed for resolving, connecting and the handshake (at most 30s)")
 	verbose := fs.Bool("v", false, "also print the main fields of each certificate (names, SANs, serial, usage, SHA-256)")
 	asJSON := fs.Bool("json", false, "print the full result as JSON (same as the API)")
@@ -77,7 +78,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	secs := int((*timeout + time.Second - 1) / time.Second) // whole seconds, rounded up
-	res := Probe(context.Background(), Request{Target: fs.Arg(0), SNI: *sni, DNS: *dns, CA: ca, StartTLS: *starttls, TimeoutSec: secs})
+	res := Probe(context.Background(), Request{Target: fs.Arg(0), SNI: *sni, DNS: *dns, CA: ca, StartTLS: *starttls, Versions: *versions, TimeoutSec: secs})
 
 	switch {
 	case *asJSON:
@@ -117,6 +118,22 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// versionsLine is the version scan in one line: "TLS 1.0 no, TLS 1.2 yes, …".
+func versionsLine(vs []VersionResult) string {
+	parts := make([]string, len(vs))
+	for i, v := range vs {
+		switch {
+		case v.Error != "":
+			parts[i] = v.Version + " ?"
+		case v.Accepted:
+			parts[i] = v.Version + " yes"
+		default:
+			parts[i] = v.Version + " no"
+		}
+	}
+	return strings.Join(parts, ", ")
 }
 
 // readCA reads the -ca file, at most maxCA bytes. A binary file (DER,
@@ -167,7 +184,14 @@ func printText(w io.Writer, res Result, color bool) {
 	}
 	fmt.Fprintln(w, cerxplorer.Clean(conn))
 	if res.Protocol == "" {
-		return // the handshake failed
+		// The handshake failed; a version scan may still say why.
+		if len(res.Versions) > 0 {
+			fmt.Fprintln(w, "Versions: "+versionsLine(res.Versions))
+			for _, c := range res.Checks {
+				fmt.Fprintf(w, "%-19s %s\n", c.Name+":", cerxplorer.Paint(c.Status, cerxplorer.Clean(c.Result), color))
+			}
+		}
+		return
 	}
 	alpn := res.ALPN
 	if alpn == "" {
@@ -185,6 +209,9 @@ func printText(w io.Writer, res Result, color bool) {
 		res.Protocol, cipher, cerxplorer.Clean(alpn), stapled, res.HandshakeMS)
 	if len(res.ExtraCAs) > 0 {
 		fmt.Fprintln(w, cerxplorer.Clean("Extra CAs: "+strings.Join(res.ExtraCAs, ", ")))
+	}
+	if len(res.Versions) > 0 {
+		fmt.Fprintln(w, "Versions: "+versionsLine(res.Versions))
 	}
 	for _, c := range res.Checks {
 		fmt.Fprintf(w, "%-19s %s\n", c.Name+":", cerxplorer.Paint(c.Status, cerxplorer.Clean(c.Result), color))

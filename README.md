@@ -43,7 +43,8 @@ Type `host:port` (443 by default) and see what the server presents, like
 - **Resolves** the host with this system's resolver, or with a DNS server
   you give (internal or split-horizon DNS)
 - **Checks** whether this system trusts the chain, whether the certificate
-  is valid for the name, and flags TLS 1.0 / 1.1
+  is valid for the name, and flags TLS 1.0 / 1.1 (`-versions` tests each
+  version the server accepts)
 - **Same chain view as cerxplorer**: expiry, links, every field, PEM
 - `-pem` prints the chain the server sent, `-check` exits 1 on problems
 

@@ -9,6 +9,7 @@ const sni = document.getElementById("sni");
 const dns = document.getElementById("dns");
 const ca = document.getElementById("ca");
 const starttls = document.getElementById("starttls");
+const versions = document.getElementById("versions");
 const extraCA = document.getElementById("extra-ca");
 const state = document.getElementById("state");
 const errorBox = document.getElementById("error");
@@ -30,6 +31,7 @@ document.getElementById("clear").addEventListener("click", () => {
   dns.value = "";
   ca.value = "";
   starttls.value = "auto";
+  versions.checked = false;
   extraCA.open = false;
   busy(false);
   showError("");
@@ -66,7 +68,7 @@ async function probe() {
     const res = await fetch("/api/sslxplorer/probe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: target.value, sni: sni.value || undefined, dns: dns.value || undefined, ca: ca.value.trim() ? ca.value : undefined, starttls: starttls.value === "auto" ? undefined : starttls.value }),
+      body: JSON.stringify({ target: target.value, sni: sni.value || undefined, dns: dns.value || undefined, ca: ca.value.trim() ? ca.value : undefined, starttls: starttls.value === "auto" ? undefined : starttls.value, versions: versions.checked || undefined }),
     });
     const isJSON = (res.headers.get("Content-Type") || "").startsWith("application/json");
     const body = isJSON ? JSON.parse(await res.text(), visibleText) : (await res.text()).trim();
@@ -121,6 +123,10 @@ function connectionSection(d) {
       ["OCSP stapling", d.ocspStapled ? "stapled" : "not stapled", false],
       ["Handshake", d.handshakeMs + " ms", false],
     );
+  }
+  if (d.versions) {
+    const mark = (v) => (v.error ? "?" : v.accepted ? "yes" : "no");
+    rows.push(["TLS versions", d.versions.map((v) => `${v.version} ${mark(v)}`).join(", "), false]);
   }
 
   const tbody = el("tbody");

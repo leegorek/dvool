@@ -54,6 +54,9 @@ type Request struct {
 	// smtp, imap, pop3, ftp, ldap or postgres; "none" for direct TLS; empty
 	// or "auto" picks it by port (25, 587, 143, 110, 21, 389, 5432).
 	StartTLS string `json:"starttls,omitempty"`
+	// Versions also tests each TLS version (1.0 to 1.3) with a handshake of
+	// its own: up to 3 more connections, with their own timeout.
+	Versions bool `json:"versions,omitempty"`
 }
 
 // Result is what the endpoint presented. Certs are the certificates the
@@ -74,6 +77,7 @@ type Result struct {
 	HandshakeMS int64                 `json:"handshakeMs"`
 	Checks      []cerxplorer.Check    `json:"checks,omitempty"`
 	ExtraCAs    []string              `json:"extraCAs,omitempty"`  // names of the extra CAs given, trusted besides the system's
+	Versions    []VersionResult       `json:"versions,omitempty"`  // with Request.Versions: each TLS version, accepted or not
 	ClientCAs   []string              `json:"clientCAs,omitempty"` // CAs the server accepts client certificates from, when it asked for one
 	Certs       []cerxplorer.CertInfo `json:"certs,omitempty"`
 	Error       string                `json:"error,omitempty"`
@@ -163,6 +167,23 @@ func Probe(ctx context.Context, r Request) Result {
 
 // probe is Probe with the roots to verify against; nil means the system's.
 func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
+	res := probeOnce(ctx, r, roots)
+	if r.Versions {
+		res = withVersions(ctx, res, requestTimeout(r))
+	}
+	return res
+}
+
+// requestTimeout is the request's timeout: default 10 s, at most maxTimeout.
+func requestTimeout(r Request) time.Duration {
+	if r.TimeoutSec > 0 {
+		return min(time.Duration(r.TimeoutSec)*time.Second, maxTimeout)
+	}
+	return defaultTimeout
+}
+
+// probeOnce is the main probe: one connection and handshake.
+func probeOnce(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	host, port, err := parseTarget(r.Target)
 	if err != nil {
 		return Result{Target: strings.TrimSpace(r.Target), Error: err.Error()}
@@ -200,11 +221,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	}
 	res.SNI = sni
 
-	timeout := defaultTimeout
-	if r.TimeoutSec > 0 {
-		timeout = min(time.Duration(r.TimeoutSec)*time.Second, maxTimeout)
-	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout(r))
 	defer cancel()
 
 	addrs := []string{target}
