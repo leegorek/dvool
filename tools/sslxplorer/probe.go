@@ -46,11 +46,16 @@ type Request struct {
 	// DNS is the DNS server ("IP" or "IP:port", port 53 by default) that
 	// resolves the target's host; empty means this system's resolver.
 	DNS string `json:"dns,omitempty"`
+	// CA holds extra CA certificates to trust besides this system's trust
+	// store, for this probe only: PEM, base64 DER or a PKCS#7 bundle, as
+	// cerxplorer reads them.
+	CA string `json:"ca,omitempty"`
 }
 
 // Result is what the endpoint presented. Certs are the certificates the
-// server sent, in its order, plus the root from this system's trust store
-// that completes the chain, if it was not sent (source "trust store").
+// server sent, in its order, plus the root that completes the chain, if it
+// was not sent: from this system's trust store (source "trust store") or
+// one of the extra CAs (source "extra CA").
 type Result struct {
 	Target      string                `json:"target"`             // host:port connected to
 	DNS         string                `json:"dns,omitempty"`      // DNS server asked (IP:port); "" = the system resolver
@@ -63,6 +68,7 @@ type Result struct {
 	OCSPStapled bool                  `json:"ocspStapled"`
 	HandshakeMS int64                 `json:"handshakeMs"`
 	Checks      []cerxplorer.Check    `json:"checks,omitempty"`
+	ExtraCAs    []string              `json:"extraCAs,omitempty"`  // names of the extra CAs given, trusted besides the system's
 	ClientCAs   []string              `json:"clientCAs,omitempty"` // CAs the server accepts client certificates from, when it asked for one
 	Certs       []cerxplorer.CertInfo `json:"certs,omitempty"`
 	Error       string                `json:"error,omitempty"`
@@ -158,6 +164,22 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	}
 	target := net.JoinHostPort(host, port)
 	res := Result{Target: target}
+
+	// Extra CAs are read before connecting, so a bad one fails fast.
+	extra, err := parseCA(r.CA)
+	if err != nil {
+		res.Error = err.Error()
+		return res
+	}
+	if len(extra) > 0 {
+		if roots, err = withExtra(roots, extra); err != nil {
+			res.Error = err.Error()
+			return res
+		}
+		for _, c := range extra {
+			res.ExtraCAs = append(res.ExtraCAs, rootName(c))
+		}
+	}
 
 	sni := strings.TrimSpace(r.SNI)
 	if sni == "" && net.ParseIP(host) == nil {
@@ -272,7 +294,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 	if name == "" {
 		name = host
 	}
-	trust, root := verify(res.sent, roots)
+	trust, root := verify(res.sent, roots, extra)
 	res.Checks = []cerxplorer.Check{trust, nameCheck(res.sent[0], name)}
 	if st.Version != 0 {
 		res.Checks = append(res.Checks, protocolCheck(st.Version))
@@ -291,10 +313,21 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 		c := &res.Certs[i]
 		if i >= len(res.sent) {
 			c.Source = "trust store"
+			if isExtra(root, extra) {
+				c.Source = "extra CA"
+			}
 		}
 		// Describe speaks of an input; here the input is what the server sent.
-		if strings.HasPrefix(c.Link, "Issuer is not present in this input") {
+		// An extra CA is trusted as given, so its own issuer does not matter.
+		switch {
+		case !strings.HasPrefix(c.Link, "Issuer is not present in this input"):
+		case isExtra(certs[i], extra):
+			c.Link = "Trusted as an extra CA you gave; its issuer is not needed"
+		default:
 			c.Link = "Issuer not sent by the server, and not found in this system's trust store"
+			if len(extra) > 0 {
+				c.Link += " or the extra CAs"
+			}
 		}
 	}
 	return res
@@ -302,7 +335,7 @@ func probe(ctx context.Context, r Request, roots *x509.CertPool) Result {
 
 // verify checks that the sent chain leads to a trusted root. It returns the
 // root that completes the chain when the server did not send it itself.
-func verify(sent []*x509.Certificate, roots *x509.CertPool) (cerxplorer.Check, *x509.Certificate) {
+func verify(sent []*x509.Certificate, roots *x509.CertPool, extra []*x509.Certificate) (cerxplorer.Check, *x509.Certificate) {
 	inter := x509.NewCertPool()
 	for _, c := range sent[1:] {
 		inter.AddCert(c)
@@ -317,8 +350,12 @@ func verify(sent []*x509.Certificate, roots *x509.CertPool) (cerxplorer.Check, *
 	}
 	chain := chains[0]
 	top := chain[len(chain)-1]
+	where := " in this system's trust store"
+	if isExtra(top, extra) {
+		where = ", an extra CA you gave"
+	}
 	ok := cerxplorer.Check{Name: checkTrust, Status: "ok",
-		Result: "Trusted: chains to " + rootName(top) + " in this system's trust store"}
+		Result: "Trusted: chains to " + rootName(top) + where}
 	for _, c := range sent {
 		if c.Equal(top) {
 			return ok, nil
@@ -328,6 +365,55 @@ func verify(sent []*x509.Certificate, roots *x509.CertPool) (cerxplorer.Check, *
 }
 
 // rootName is a root's common name, else its whole subject.
+// maxCA caps the extra CA text (Request.CA): enough for a bundle of
+// dozens of CA certificates.
+const maxCA = 256 << 10
+
+// parseCA reads the extra CAs of a request; none for empty text.
+func parseCA(s string) ([]*x509.Certificate, error) {
+	if strings.TrimSpace(s) == "" {
+		return nil, nil
+	}
+	if len(s) > maxCA {
+		return nil, fmt.Errorf("extra CA: larger than %d KiB", maxCA>>10)
+	}
+	certs, _, err := cerxplorer.ParseChain(s)
+	if err != nil {
+		return nil, errors.New("extra CA: " + err.Error())
+	}
+	if len(certs) == 0 {
+		return nil, errors.New("extra CA: no certificate found")
+	}
+	return certs, nil
+}
+
+// withExtra returns a copy of roots (nil: the system's) with the extra CAs
+// added, so they are trusted besides the others.
+func withExtra(roots *x509.CertPool, extra []*x509.Certificate) (*x509.CertPool, error) {
+	if roots == nil {
+		sys, err := x509.SystemCertPool()
+		if err != nil {
+			return nil, errors.New("could not read this system's trust store: " + err.Error())
+		}
+		roots = sys
+	}
+	pool := roots.Clone()
+	for _, c := range extra {
+		pool.AddCert(c)
+	}
+	return pool, nil
+}
+
+// isExtra reports whether c is one of the extra CAs.
+func isExtra(c *x509.Certificate, extra []*x509.Certificate) bool {
+	for _, e := range extra {
+		if c != nil && c.Equal(e) {
+			return true
+		}
+	}
+	return false
+}
+
 func rootName(c *x509.Certificate) string {
 	if c.Subject.CommonName != "" {
 		return c.Subject.CommonName

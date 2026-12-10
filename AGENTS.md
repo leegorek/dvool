@@ -85,8 +85,9 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - one backlog item per request; implement, pass Definition of Done, update "Current State" (written as what is, not what changed), then remove the item in the feature's commit
 - after a feature: run the `tester` agent on the tool (name the feature); update the tool's "Current State" in its `AGENTS.md`, its `README.md`, and demo data if behaviour changed
 - UI changes that need a real browser: add the steps to "To test manually"; remove them once the user confirms
-- one branch per feature, off an up-to-date `main`: `feat/<tool>-<short>` (new tool: `feat/<name>`), `fix/…` for bugs, `docs/…` for docs only; one commit per feature (more only when it helps the review)
-- merge into `main` through a GitHub PR once Definition of Done passes; delete the branch after the merge
+- one branch per feature, off an up-to-date `main`: `feat/<tool>-<short>` (new tool: `feat/<name>`), `fix/…` for bugs, `docs/…` for docs only
+- work on a feature stays on its branch until it is the way the user wants it; follow-up changes are new commits on the branch (a few per feature are fine; no amending or squashing needed, just not too many)
+- merge into `main` through a GitHub PR once Definition of Done passes and the user is happy with it (no linear history required); then the next feature, the same way; delete the branch after the merge
 
 ## Help and README
 - a tool is described in one place: its `README.md`; never write help text in Go or JS

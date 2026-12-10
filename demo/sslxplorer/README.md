@@ -8,9 +8,10 @@ dvool sslxplorer 127.0.0.1:9441
 
 All endpoints use a private demo root, so **Trust** is always "Not trusted"
 (unknown authority, or expired for 9443).
-To see the trusted path, let Go use the demo root as the trust store:
-`SSL_CERT_FILE=demo/sslxplorer/local/root.pem dvool sslxplorer 127.0.0.1:9441`
-(Trust ok, and the root is added as `trust store`).
+To see the trusted path, give the demo root as an extra CA:
+`dvool sslxplorer -ca demo/sslxplorer/local/root.pem 127.0.0.1:9441` (in the
+web UI: paste `root.pem` into **Extra trusted CA**). Trust is then ok, and
+the root is added with source `extra CA`.
 
 | Endpoint | Sends | Shows |
 | --- | --- | --- |

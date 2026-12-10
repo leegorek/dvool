@@ -32,6 +32,10 @@
           <input id="dns" class="mono" spellcheck="false" placeholder="default: system resolver">
         </div>
       </div>
+      <details class="extra-ca" id="extra-ca">
+        <summary>Extra trusted CA</summary>
+        <textarea id="ca" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;your private root or issuing CA (PEM, base64 or PKCS#7)&#10;-----END CERTIFICATE-----"></textarea>
+      </details>
       <p class="hint">Port 443 unless given. See Help for what is checked.</p>
       <div class="actions">
         <button class="primary" id="connect" type="submit">Connect</button>

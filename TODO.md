@@ -7,5 +7,4 @@ Tool features go in `tools/<name>/TODO.md`. Open work only: the current state is
 ## Next
 
 ## Ideas
-- [ ] `/secreator` k8s secret yaml/json manifest creator, with sealed the secret possibility (like kubeseal) prompting for master key while requested
-- [ ] `/new-tool` project skill to scaffold a tool (once there are ~3 tools)
+- `secreator`: Kubernetes Secret manifest creator (YAML/JSON), optionally sealed like kubeseal, asking for the sealing key when requested

@@ -21,6 +21,9 @@ the target and nothing else; no data is sent anywhere else.
 - optionally a DNS server (`IP` or `IP:port`, port 53 by default) to resolve
   the host with, e.g. an internal or split-horizon DNS; by default this
   system's resolver is used
+- optionally extra CA certificates to trust besides this system's trust
+  store, e.g. a private PKI root (PEM, a base64 or DER certificate, or a
+  PKCS#7 bundle)
 
 ## Output
 
@@ -30,15 +33,17 @@ the target and nothing else; no data is sent anywhere else.
 - TLS version, cipher suite, ALPN (`h2`, `http/1.1`), whether an OCSP
   response was stapled, handshake time
 - checks: **Trust** (the chain leads to a root in this system's trust
-  store), **Name** (the certificate is valid for the SNI or IP), **Protocol**
-  (TLS 1.0 and 1.1 are flagged as outdated), and **Client certificate** when
-  the server asks for one (mutual TLS), with the CAs it accepts
+  store or one of the extra CAs given), **Name** (the certificate is valid
+  for the SNI or IP), **Protocol** (TLS 1.0 and 1.1 are flagged as
+  outdated), and **Client certificate** when the server asks for one (mutual
+  TLS), with the CAs it accepts
 - a server that requires a client certificate ends the handshake; that is
   shown as a warning, with its chain and the checks
 - the chain in the order the server sent it, with the same table and details
   as cerxplorer: type, common name, key, expiry, and whether each certificate
   is signed by the next one; the trusted root that completes the chain is
-  added at the end (source `trust store`) when the server did not send it
+  added at the end (source `trust store` or `extra CA`) when the server did
+  not send it
 
 ## Command line
 
@@ -46,6 +51,7 @@ the target and nothing else; no data is sent anywhere else.
 dvool sslxplorer example.com
 dvool sslxplorer -sni www.example.com 203.0.113.10:8443
 dvool sslxplorer -dns 10.0.0.53 intranet.example.com
+dvool sslxplorer -ca company-root.pem intranet.example.com
 dvool sslxplorer -check -timeout 5s internal.example.com:636
 dvool sslxplorer -pem example.com > chain.pem
 ```
@@ -53,6 +59,8 @@ dvool sslxplorer -pem example.com > chain.pem
 - `-sni name`: server name to send and check against
 - `-dns ip[:port]`: DNS server to resolve the host with (default: this
   system's resolver)
+- `-ca file`: extra CA certificates to trust besides the system's (PEM, DER
+  or PKCS#7)
 - `-timeout 10s`: time allowed for resolving, connecting and the handshake
   (at most 30 s)
 - `-v`: also the main fields of each certificate
@@ -61,22 +69,27 @@ dvool sslxplorer -pem example.com > chain.pem
 - `-check`: exit 1 when the chain is not trusted, the name does not match, a
   certificate is expired or a chain link is broken
 
-Exit codes: 0 ok, 1 the connection failed or `-check` found problems, 2 usage
-error.
+Exit codes: 0 ok, 1 the input was wrong (target, DNS server, extra CA
+content), the connection failed or `-check` found problems, 2 usage error
+(also a `-ca` file that cannot be read).
 
 ## Web UI
 
 - type the target (and a server name or DNS server if needed), then **Connect** or Enter
+- **Extra CA**: paste CA certificates to trust besides the system's, e.g.
+  your company's root; kept for further probes until Clear
 - the Connection section lists the TLS parameters and the checks; below it
   the chain table and one card per certificate, each with its PEM and Copy
 
 ## API
 
 `POST /api/sslxplorer/probe` with `{"target": "example.com:443", "sni":
-"…", "dns": "10.0.0.53", "timeoutSec": 10}` (`sni`, `dns` and `timeoutSec`
-optional) returns `{target, dns, resolved, address, sni, protocol, cipher, alpn, ocspStapled, handshakeMs,
-checks, clientCAs, certs, error}`; `certs` are cerxplorer's certificate records; the root added
-from the trust store has `source` `trust store`.
+"…", "dns": "10.0.0.53", "ca": "-----BEGIN CERTIFICATE-----…", "timeoutSec":
+10}` (all but `target` optional) returns `{target, dns, resolved, address,
+sni, protocol, cipher, alpn, ocspStapled, handshakeMs, checks, extraCAs,
+clientCAs, certs, error}`; `certs` are cerxplorer's certificate records; the
+root added from the trust store has `source` `trust store`, one from the
+extra CAs `extra CA`.
 
 ## Details
 
@@ -86,7 +99,9 @@ from the trust store has `source` `trust store`.
   e.g. `/etc/pki/tls/certs/ca-bundle.crt` or `/etc/ssl/certs`), the
   certificates the server sent as intermediates, and the current time. An
   expired certificate, a missing intermediate or a private CA all show up
-  here, with Go's reason.
+  here, with Go's reason. Extra CAs are trusted besides the system's, for
+  that probe only; any certificate given counts as a trust anchor, also an
+  intermediate.
 - **Name** checks the leaf against the SNI sent, or against the IP address
   when there is no SNI (an IP SAN).
 - **Protocol** is the version the server chose. dvool offers TLS 1.0 to 1.3,
