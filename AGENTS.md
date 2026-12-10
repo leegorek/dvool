@@ -46,6 +46,9 @@ docs/                README images (`docs/<name>.png`, made with `dev/uishot.py`
 .claude/skills/review/   `/review [tool] [deep]`: state review of dvool or one tool → numbered findings for TODO.md
 .claude/agents/verifier.md  security + bug check (secrets, untrusted input, fuzzing, UI, guard); run by `/review … deep`
 .claude/agents/tester.md    checks a tool works as its README says (DoD, demos, README examples, `dev/uicheck.sh`); model sonnet; run after a feature
+.claude/settings.json       permissions (git commit asks; push, PR merge and destructive git denied), sandbox, hooks
+.claude/hooks/git-guard.sh  blocks any git push, gh pr merge and git commit on main (also forms the deny list misses)
+.claude/hooks/gofmt.sh      runs gofmt -w on every .go file Claude edits
 API routes           /api/<name>/...
 ```
 
@@ -104,7 +107,6 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - `go test ./...` passes (parsing code should have tests)
 - docs, "Current State" and demo data updated if behaviour changed
 - UI changes: check with `dev/uicheck.sh NAME [--input FILE]` (runs `dev/uishot.py` desktop and `--width 390`, light and `--dark`, and the scenarios in `tools/NAME/uitest/`; no sideways scroll, no JS errors, no failed scenario: exit status 1); a new scriptable UI behaviour gets a scenario; screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
-- go commands in the sandbox: prefix with `GOCACHE=${TMPDIR:-/tmp}/gocache` (`TMPDIR` may be unset)
 
 ## Working Notes (keep context small)
 - UI checks: read `dev/uicheck.sh`'s exit status and PASS / FAIL lines first; open a screenshot only to judge the look, one or two per change, default viewport (`--full` only when the whole page matters)
@@ -118,8 +120,9 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - package maintainer: `Lukasz A <leegorek@gmail.com>` (public in every package)
 
 ## Git
-- never commit unless asked; never push (the user pushes)
-- `main` holds finished work only and stays releasable; no feature commits directly on `main`
+- never commit unless asked (each commit also asks for approval); never push (the user pushes; blocked by `git-guard.sh`)
+- `main` holds finished work only and stays releasable; no feature commits directly on `main` (blocked by `git-guard.sh`)
+- merging is the user's, through the GitHub PR
 - release tags go on `main`
 - remote: `origin` = `github.com/leegorek/dvool`
 
