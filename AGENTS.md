@@ -86,7 +86,8 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - one backlog item per request; implement, pass Definition of Done, update "Current State" (written as what is, not what changed), then remove the item in the feature's commit
 - after a feature: run the `tester` agent on the tool (name the feature); update the tool's "Current State" in its `AGENTS.md`, its `README.md`, and demo data if behaviour changed
 - UI changes that need a real browser: add the steps to "To test manually"; remove them once the user confirms
-- one commit per feature, on `main` (branches + PRs once there is a remote)
+- one branch per feature, off an up-to-date `main`: `feat/<tool>-<short>` (new tool: `feat/<name>`), `fix/…` for bugs, `docs/…` for docs only; one commit per feature (more only when it helps the review)
+- merge into `main` through a GitHub PR once Definition of Done passes; delete the branch after the merge
 
 ## Help and README
 - a tool is described in one place: its `README.md`; never write help text in Go or JS
@@ -115,7 +116,10 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - package maintainer: `Lukasz A <leegorek@gmail.com>` (public in every package)
 
 ## Git
-- never commit unless asked
+- never commit unless asked; never push (the user pushes)
+- `main` holds finished work only and stays releasable; no feature commits directly on `main`
+- release tags go on `main`
+- remote: `origin` = `github.com/leegorek/dvool`
 
 ## Communication Style
 - keep responses as short as possible
