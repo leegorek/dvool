@@ -8,4 +8,3 @@ history in `git log`. Workflow: see "Feature Workflow" in the root `AGENTS.md`.
 ## To test manually (in a real browser; layout is pre-checked with `dev/uicheck.sh`)
 
 ## Ideas
-- list the cipher suites the server accepts: only as far as Go can offer them (no DHE, export, NULL; TLS 1.3 suites not separable); low value for audits

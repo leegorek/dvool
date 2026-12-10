@@ -1,10 +1,30 @@
-# dvool — devops tools
+<p align="center">
+  <img src="web/favicon.svg" width="72" height="72" alt="dvool logo: two linked o's">
+</p>
+
+<h1 align="center">dvool — devops tools</h1>
+
+<p align="center">
+  Certificates, keystores and TLS endpoints, explained — locally, in your browser or terminal.
+</p>
+
+<p align="center">
+  <a href="https://github.com/leegorek/dvool/releases"><img src="https://img.shields.io/github/v/release/leegorek/dvool" alt="latest release"></a>
+  <img src="https://img.shields.io/github/go-mod/go-version/leegorek/dvool" alt="Go version">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/leegorek/dvool" alt="MIT license"></a>
+</p>
 
 A small set of DevOps tools that runs on your own machine: one static Go
 binary with a web UI built in. Start it, and it opens the UI in your browser;
-every tool also works from the command line. Your data never leaves the
-process — nothing is uploaded, nothing calls home; the only connections out
-are the ones you ask sslxplorer to make.
+every tool also works from the command line.
+
+- **One file:** a static binary for Linux and macOS, no runtime, no install
+  steps beyond copying it
+- **Local only:** your data never leaves the process: nothing is uploaded,
+  nothing calls home; the only connections out are the ones you ask
+  sslxplorer to make
+- **Browser and terminal:** the same checks in the web UI and on the command
+  line, with `-check` exit codes for scripts and CI
 
 ## Tools
 
@@ -12,7 +32,7 @@ are the ones you ask sslxplorer to make.
 
 Paste, open or drop what you have; the format is detected for you.
 
-![cerxplorer showing a Kubernetes Secret: keystores match tls.crt and ca.crt, keys match, chain links checked](docs/cerxplorer.png)
+![cerxplorer with two tabs, showing a Kubernetes Secret: keystores match tls.crt and ca.crt, keys match, Save as PEM, chain links checked](docs/cerxplorer.png)
 
 - **Reads** PEM and base64 chains, DER certificates, PKCS#7 bundles
   (`.p7b`), keystores and truststores (PKCS#12 `.p12` / `.pfx`, Java
@@ -26,6 +46,10 @@ Paste, open or drop what you have; the format is detected for you.
   `tls.key`, and the truststore the same CAs as `ca.crt`
 - **Shows** every field of every certificate: names, SANs, serial, key
   usage, fingerprints, PEM
+- **Saves** what you need as PEM: `tls.crt` (leaf + intermediates), `ca.crt`
+  (roots) and, only when you ask, `tls.key`; in the UI or with `-out`
+- **Tabs** keep several inputs side by side, each named after its
+  certificate
 - `-check` on the command line exits 1 when something is wrong, for scripts
   and CI
 
@@ -36,16 +60,21 @@ Full description: [tools/cerxplorer/README.md](tools/cerxplorer/README.md).
 Type `host:port` (443 by default) and see what the server presents, like
 `openssl s_client -showcerts`, but readable.
 
-![sslxplorer showing a local demo endpoint: TLS 1.3, untrusted private root, name matches, chain as sent](docs/sslxplorer.png)
+![sslxplorer with two tabs: a local demo endpoint trusted through an extra CA, TLS 1.2 and 1.3 accepted, name matches, chain as sent](docs/sslxplorer.png)
 
 - **Shows** where it connected (IP, SNI), TLS version, cipher suite, ALPN,
   OCSP stapling, and the chain in the order the server sent it
 - **Resolves** the host with this system's resolver, or with a DNS server
   you give (internal or split-horizon DNS)
-- **Checks** whether this system trusts the chain, whether the certificate
-  is valid for the name, and flags TLS 1.0 / 1.1 (`-versions` tests each
-  version the server accepts)
-- **Same chain view as cerxplorer**: expiry, links, every field, PEM
+- **STARTTLS** for SMTP, IMAP, POP3, FTP, LDAP and PostgreSQL, picked by
+  port or chosen by hand
+- **Checks** whether this system trusts the chain (plus extra CAs you give,
+  e.g. your company's root), whether the certificate is valid for the name,
+  whether the server asks for a client certificate (mutual TLS), and flags
+  TLS 1.0 / 1.1 (`-versions` tests each version the server accepts)
+- **Same chain view as cerxplorer**: expiry, links, every field, PEM;
+  **Open in cerxplorer** takes the chain there to save it
+- **Tabs** keep several targets side by side
 - `-pem` prints the chain the server sent, `-check` exits 1 on problems
 
 Full description: [tools/sslxplorer/README.md](tools/sslxplorer/README.md).
@@ -56,7 +85,7 @@ Packages and binaries are on the
 [Releases](https://github.com/leegorek/dvool/releases) page:
 
 ```sh
-sudo dnf install ./dvool_*_x86_64.rpm     # Fedora, RHEL
+sudo dnf install ./dvool*.x86_64.rpm      # Fedora, RHEL
 sudo apt install ./dvool_*_amd64.deb      # Debian, Ubuntu
 tar xzf dvool_*_darwin_arm64.tar.gz       # macOS and other Linux: one binary
 ```
@@ -93,9 +122,11 @@ CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.jks
 dvool help cerxplorer      # or: dvool cerxplorer -h
 dvool sslxplorer -check example.com
 dvool sslxplorer -pem internal.example.com:8443 | dvool cerxplorer
+dvool sslxplorer mail.example.com:587 -versions
 ```
 
-A tool's help is built from its README, so the two always agree.
+Flags may come before or after the target or file. A tool's help is built
+from its README, so the two always agree.
 
 ## Demo data
 
@@ -129,15 +160,16 @@ make check   # gofmt, go vet, build, all tests
 ```
 main.go              server, tool registry
 guard.go             refuses requests from other websites
+internal/cli/        command-line flag parsing shared by the tools
 internal/help/       builds a tool's built-in help from its README
 tools/<name>/        Go package per tool (Register(mux), optional Run for the CLI)
-web/                 UI: home page, sidebar, shared styles, icons and certificate view
+web/                 UI: home page, sidebar, shared styles, icons, tabs and certificate view
 web/<name>/          a tool's page
 demo/<name>/         generator for sample input
 dev/uishot.py        headless Chromium screenshot of a tool page (layout checks)
 dev/uitest.py        UI scenarios with real mouse and keys (tools/<name>/uitest/*.json)
 dev/uicheck.sh       builds dvool, runs uishot and the tool's scenarios
-docs/                README images
+docs/                README images (made by tools/<name>/uitest/readme.json)
 ```
 
 The only third-party Go module is

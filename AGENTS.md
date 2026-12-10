@@ -44,7 +44,7 @@ dev/uishot.py        headless Chromium screenshot of a tool page with given inpu
 dev/uitest.py        runs UI scenarios (JSON steps: click, type, key, expect, screenshot) with real mouse and keys
 tools/<name>/uitest/ the tool's UI scenarios (`*.json`), see `dev/uitest.py`
 dev/uicheck.sh       builds + starts dvool on :8099, runs uishot desktop/phone × light/dark and the tool's scenarios desktop/phone, stops it (runs outside the sandbox: `excludedCommands`; only as a command of its own, nothing chained)
-docs/                README images (`docs/<name>.png`, made with `dev/uishot.py` from demo data)
+docs/                README images (`docs/<name>.png`): `dev/uicheck.sh <name>` runs `tools/<name>/uitest/readme.json`, then copy `screenshot/readme-<name>-1280.png` here
 .claude/skills/review/   `/review [tool] [deep]`: state review of dvool or one tool → numbered findings for TODO.md
 .claude/skills/new-tool/ `/new-tool <name>`: scaffold.py + templates/ for a new tool, then the steps to make it real
 .claude/agents/verifier.md  security + bug check (secrets, untrusted input, fuzzing, UI, guard); run by `/review … deep`

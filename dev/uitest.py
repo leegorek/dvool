@@ -38,6 +38,7 @@ to the repository root):
       "inview": true             ... is wholly inside its scrolling parents
                                  and the window (not scrolled out of view)
   {"screenshot": NAME}           DIR/<scenario>-NAME-<width>.png
+  {"screenshot": NAME, "height": H}  with the window H pixels tall from then on (README images)
   {"follow": SEL}                load the link SEL's href in this page (a link
                                  that opens a new tab is followed here)
   {"sleep": MS}                  pause (prefer expect, which waits)
@@ -111,7 +112,7 @@ def step(b, s, name, shots):
             time.sleep(0.1)
     elif "screenshot" in s:
         os.makedirs(shots, exist_ok=True)
-        b.screenshot(os.path.join(shots, f"{name}-{s['screenshot']}-{b.width}.png"))
+        b.screenshot(os.path.join(shots, f"{name}-{s['screenshot']}-{b.width}.png"), height=s.get("height"))
     elif "follow" in s:
         href = b.js(f"(() => {{ const e = ({FIND})({json.dumps(s['follow'])}); return e ? e.href : null; }})()")
         if not href:

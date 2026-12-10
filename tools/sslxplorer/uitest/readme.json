@@ -1,0 +1,21 @@
+{"page": "/sslxplorer/", "note": "makes docs/sslxplorer.png (copy screenshot/readme-sslxplorer-1280.png); needs demo/sslxplorer/serve.sh", "steps": [
+  {"type": "127.0.0.1:9448", "into": ".panel:not([hidden]) .target"},
+  {"focus": ".panel:not([hidden]) .starttls"},
+  {"key": "ArrowDown"},
+  {"key": "ArrowDown"},
+  {"key": "Enter"},
+  {"click": ".panel:not([hidden]) .connect"},
+  {"expect": ".tab.active .tab-name", "text": "127.0.0.1:9448"},
+  {"click": "#tab-add"},
+  {"type": "localhost:9441", "into": ".panel:not([hidden]) .target"},
+  {"click": ".panel:not([hidden]) .extra-ca summary"},
+  {"file": "demo/sslxplorer/local/root.pem", "into": ".panel:not([hidden]) .ca"},
+  {"click": ".panel:not([hidden]) .versions"},
+  {"click": ".panel:not([hidden]) .connect"},
+  {"expect": ".connection", "contains": "an extra CA you gave"},
+  {"expect": ".connection", "contains": "TLS versions"},
+  {"click": ".panel:not([hidden]) .extra-ca summary"},
+  {"expect": ".panel:not([hidden]) .extra-ca[open]", "count": 0},
+  {"focus": ".panel:not([hidden]) .connect"},
+  {"screenshot": "sslxplorer", "height": 1280}
+]}
