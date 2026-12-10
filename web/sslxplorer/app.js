@@ -7,6 +7,8 @@ const form = document.getElementById("form");
 const target = document.getElementById("target");
 const sni = document.getElementById("sni");
 const dns = document.getElementById("dns");
+const ca = document.getElementById("ca");
+const extraCA = document.getElementById("extra-ca");
 const state = document.getElementById("state");
 const errorBox = document.getElementById("error");
 const results = document.getElementById("results");
@@ -25,6 +27,8 @@ document.getElementById("clear").addEventListener("click", () => {
   target.value = "";
   sni.value = "";
   dns.value = "";
+  ca.value = "";
+  extraCA.open = false;
   busy(false);
   showError("");
   showState("");
@@ -60,7 +64,7 @@ async function probe() {
     const res = await fetch("/api/sslxplorer/probe", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: target.value, sni: sni.value || undefined, dns: dns.value || undefined }),
+      body: JSON.stringify({ target: target.value, sni: sni.value || undefined, dns: dns.value || undefined, ca: ca.value.trim() ? ca.value : undefined }),
     });
     const isJSON = (res.headers.get("Content-Type") || "").startsWith("application/json");
     const body = isJSON ? JSON.parse(await res.text(), visibleText) : (await res.text()).trim();
@@ -105,6 +109,7 @@ function connectionSection(d) {
     ...(d.resolved ? [["Resolved via " + (d.dns || "system resolver"), d.resolved.join(", "), true]] : []),
     ["Address", d.address, true],
     ["Server name (SNI)", d.sni || "none (IP address)", !!d.sni],
+    ...(d.extraCAs ? [["Extra CAs", d.extraCAs.join(", "), false]] : []),
   ];
   if (d.protocol) {
     rows.push(

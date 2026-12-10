@@ -6,8 +6,9 @@ import (
 	"net/http"
 )
 
-// maxRequest caps the request body: a target, a server name and a timeout.
-const maxRequest = 4 << 10
+// maxRequest caps the request body: a target, a server name, a DNS server, a
+// timeout and extra CAs (maxCA).
+const maxRequest = maxCA + 4<<10
 
 // Register adds the sslxplorer API route to mux under /api/sslxplorer/.
 func Register(mux *http.ServeMux) {

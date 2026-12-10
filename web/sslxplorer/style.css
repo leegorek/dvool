@@ -27,3 +27,13 @@
 
 .connection { margin-bottom: 26px; }
 .connection .table-wrap .detail { margin: 0; }
+
+/* Extra trusted CA: folded away until needed. */
+.extra-ca { margin-top: 12px; }
+.extra-ca summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  width: fit-content;
+}
+.extra-ca textarea { margin-top: 6px; min-height: 110px; }

@@ -7,6 +7,8 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -72,6 +74,25 @@ func TestRunDNS(t *testing.T) {
 	}
 }
 
+func TestRunExtraCA(t *testing.T) {
+	srv, ca := rootedServer(t)
+	dir := t.TempDir()
+	pemFile, derFile := filepath.Join(dir, "root.pem"), filepath.Join(dir, "root.der")
+	os.WriteFile(pemFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ca.Raw}), 0o600)
+	os.WriteFile(derFile, ca.Raw, 0o600)
+
+	for _, f := range []string{pemFile, derFile} {
+		code, stdout, stderr := run("-check", "-ca", f, "-sni", "leaf.test", target(srv))
+		// The system store may not know Test Root; the extra CA makes it trusted.
+		if code != 0 || !strings.Contains(stdout, "Extra CAs: Test Root") || !strings.Contains(stdout, "an extra CA you gave") {
+			t.Errorf("-ca %s = %d:\n%s%s", filepath.Base(f), code, stdout, stderr)
+		}
+	}
+	if code, _, stderr := run("-ca", filepath.Join(dir, "missing.pem"), target(srv)); code != 2 || !strings.Contains(stderr, "missing.pem") {
+		t.Errorf("-ca missing = %d, %q", code, stderr)
+	}
+}
+
 func TestRunConnectError(t *testing.T) {
 	code, stdout, stderr := run("127.0.0.1:1")
 	if code != 1 || stdout != "" || !strings.Contains(stderr, "could not connect") {
@@ -128,7 +149,7 @@ func TestHandler(t *testing.T) {
 	if res := post(`{"target":`); !strings.HasPrefix(res.Error, "could not read request") {
 		t.Errorf("bad JSON: %q", res.Error)
 	}
-	if res := post(`{"target":"` + strings.Repeat("a", 5000) + `"}`); !strings.HasPrefix(res.Error, "could not read request") {
+	if res := post(`{"target":"` + strings.Repeat("a", maxRequest) + `"}`); !strings.HasPrefix(res.Error, "could not read request") {
 		t.Errorf("too large: %q", res.Error)
 	}
 }

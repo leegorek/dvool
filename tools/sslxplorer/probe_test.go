@@ -8,7 +8,9 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/base64"
 	"encoding/binary"
+	"encoding/pem"
 	"math/big"
 	"net"
 	"net/http"
@@ -123,7 +125,10 @@ func TestProbeIPWithoutSNI(t *testing.T) {
 
 // TestProbeAddsRoot: a server that sends only its leaf gets the trusted
 // root added at the end, linked and marked as from the trust store.
-func TestProbeAddsRoot(t *testing.T) {
+// rootedServer runs a TLS server whose leaf ("leaf.test") is signed by a
+// root ("Test Root") that it does not send.
+func rootedServer(t *testing.T) (*httptest.Server, *x509.Certificate) {
+	t.Helper()
 	caKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	caTmpl := &x509.Certificate{
 		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "Test Root"},
@@ -139,17 +144,85 @@ func TestProbeAddsRoot(t *testing.T) {
 		DNSNames: []string{"leaf.test"}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
 	}
 	leafDER, _ := x509.CreateCertificate(rand.Reader, leafTmpl, ca, &leafKey.PublicKey, caKey)
-
 	srv := tlsServer(t, &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{leafDER}, PrivateKey: leafKey}}})
+	return srv, ca
+}
+
+// rootedLeaf returns the leaf certificate a rootedServer sends.
+func rootedLeaf(t *testing.T, srv *httptest.Server) *x509.Certificate {
+	t.Helper()
+	leaf, err := x509.ParseCertificate(srv.TLS.Certificates[0].Certificate[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return leaf
+}
+
+func TestProbeAddsRoot(t *testing.T) {
+	srv, ca := rootedServer(t)
 	roots := x509.NewCertPool()
 	roots.AddCert(ca)
 	res := probe(context.Background(), Request{Target: target(srv), SNI: "leaf.test"}, roots)
-	check(t, res, checkTrust, "ok", "chains to Test Root")
+	check(t, res, checkTrust, "ok", "chains to Test Root in this system's trust store")
 	if len(res.Certs) != 2 || res.Certs[1].Source != "trust store" || res.Certs[1].CommonName != "Test Root" || !res.Certs[0].LinkOK {
 		t.Fatalf("certs: want leaf linked to the added root, got %+v", res.Certs)
 	}
 	if len(res.sent) != 1 {
 		t.Errorf("sent = %d certificates; want 1 (the root is not sent)", len(res.sent))
+	}
+}
+
+// TestProbeExtraCA: a root given as an extra CA makes the chain trusted
+// besides an (here empty) system trust store, in each format cerxplorer
+// reads; a bad one fails before connecting.
+func TestProbeExtraCA(t *testing.T) {
+	srv, ca := rootedServer(t)
+	other := newCA(t, "Other CA")
+	pemOf := func(cs ...*x509.Certificate) string {
+		var b strings.Builder
+		for _, c := range cs {
+			pem.Encode(&b, &pem.Block{Type: "CERTIFICATE", Bytes: c.Raw})
+		}
+		return b.String()
+	}
+	for name, in := range map[string]string{
+		"PEM":        pemOf(ca),
+		"PEM bundle": pemOf(other, ca),
+		"base64 DER": base64.StdEncoding.EncodeToString(ca.Raw),
+	} {
+		res := probe(context.Background(), Request{Target: target(srv), SNI: "leaf.test", CA: in}, x509.NewCertPool())
+		if res.Error != "" {
+			t.Fatalf("%s: %s", name, res.Error)
+		}
+		check(t, res, checkTrust, "ok", "chains to Test Root, an extra CA you gave")
+		if len(res.Certs) != 2 || res.Certs[1].Source != "extra CA" {
+			t.Errorf("%s: certs %+v; want the root added with source \"extra CA\"", name, res.Certs)
+		}
+		if res.ExtraCAs[len(res.ExtraCAs)-1] != "Test Root" {
+			t.Errorf("%s: extraCAs %q", name, res.ExtraCAs)
+		}
+	}
+
+	// A certificate given as extra CA is trusted as is; its own issuer
+	// (here Test Root, not given) is not reported as missing.
+	leaf := pemOf(rootedLeaf(t, srv))
+	res := probe(context.Background(), Request{Target: target(srv), SNI: "leaf.test", CA: leaf}, x509.NewCertPool())
+	check(t, res, checkTrust, "ok", "an extra CA you gave")
+	if len(res.Certs) != 1 || res.Certs[0].Link != "Trusted as an extra CA you gave; its issuer is not needed" {
+		t.Errorf("leaf as extra CA: certs %+v", res.Certs)
+	}
+
+	res = probe(context.Background(), Request{Target: target(srv), SNI: "leaf.test", CA: pemOf(other)}, x509.NewCertPool())
+	check(t, res, checkTrust, "error", "Not trusted")
+	if len(res.Certs) != 1 || !strings.HasSuffix(res.Certs[0].Link, "or the extra CAs") {
+		t.Errorf("unrelated CA: certs %+v", res.Certs)
+	}
+
+	for _, bad := range []string{"not a certificate", "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n", strings.Repeat("A", maxCA+1)} {
+		res := probe(context.Background(), Request{Target: "127.0.0.1:1", CA: bad}, nil)
+		if !strings.HasPrefix(res.Error, "extra CA:") || res.Address != "" {
+			t.Errorf("bad CA %.20q: error %q, address %q", bad, res.Error, res.Address)
+		}
 	}
 }
 
