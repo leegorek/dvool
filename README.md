@@ -157,6 +157,9 @@ machine and run without a C library or runtime on the target.
 make check   # gofmt, go vet, build, all tests
 ```
 
+GitHub Actions runs the same checks, plus `make cross`, on pull requests and
+on `main` (`.github/workflows/ci.yml`).
+
 ```
 main.go              server, tool registry
 guard.go             refuses requests from other websites
