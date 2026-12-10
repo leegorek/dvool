@@ -107,12 +107,14 @@ web/                 UI: home page, sidebar, shared styles and icons
 web/<name>/          a tool's page
 demo/<name>/         generator for sample input
 dev/uishot.py        headless Chromium screenshot of a tool page (layout checks)
+dev/uitest.py        UI scenarios with real mouse and keys (tools/<name>/uitest/*.json)
+dev/uicheck.sh       builds dvool, runs uishot and the tool's scenarios
 docs/                README images
 ```
 
-The only third-party Go module is  
-[go-pkcs12](https://github.com/SSLMate/go-pkcs12); the UI is plain  
-HTML, CSS and JavaScript with no build step. To add a tool, see "Adding a  
+The only third-party Go module is
+[go-pkcs12](https://github.com/SSLMate/go-pkcs12); the UI is plain
+HTML, CSS and JavaScript with no build step. To add a tool, see "Adding a
 New Tool" in [AGENTS.md](AGENTS.md), which also holds the project conventions.
 
 ## License
