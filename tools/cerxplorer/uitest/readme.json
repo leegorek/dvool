@@ -1,0 +1,13 @@
+{"page": "/cerxplorer/", "note": "makes docs/cerxplorer.png (copy screenshot/readme-cerxplorer-1280.png); needs demo/cerxplorer/gen.sh", "steps": [
+  {"file": "demo/cerxplorer/local/01-valid-chain.pem", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".tab.active .tab-name", "text": "www.dvool.demo"},
+  {"click": "#tab-add"},
+  {"file": "demo/cerxplorer/local/13-k8s-secret.yaml", "into": ".panel:not([hidden]) .chain"},
+  {"click": ".panel:not([hidden]) .decode"},
+  {"expect": ".panel:not([hidden]) .password", "focused": true},
+  {"type": "demo"},
+  {"key": "Enter"},
+  {"expect": ".panel:not([hidden]) .secret .badge.ok", "count": 2},
+  {"screenshot": "cerxplorer", "height": 1650}
+]}

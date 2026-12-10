@@ -187,9 +187,15 @@ class Browser:
         self.cdp("Input.dispatchKeyEvent", type="keyDown" if text else "rawKeyDown", text=text, **ev)
         self.cdp("Input.dispatchKeyEvent", type="keyUp", **ev)
 
-    def screenshot(self, path, full=False):
+    def screenshot(self, path, full=False, height=None):
+        """PNG of the viewport; full: the whole page; height: a viewport H
+        pixels tall for this shot (the sticky sidebar fills it too)."""
         params = {"format": "png"}
-        if full:
+        if height:
+            self.cdp("Emulation.setDeviceMetricsOverride", width=self.width, height=height,
+                     deviceScaleFactor=1, mobile=self.width < 600)
+            time.sleep(0.3)  # let the page lay out at the new size
+        elif full:
             m = self.cdp("Page.getLayoutMetrics")["cssContentSize"]
             params.update(captureBeyondViewport=True,
                           clip={"x": 0, "y": 0, "width": self.width, "height": m["height"], "scale": 1})

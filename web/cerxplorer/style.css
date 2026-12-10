@@ -23,7 +23,7 @@
 
 /* ---------- private key check ---------- */
 
-.keys, .secret, .stores { margin-bottom: 26px; }
+.keys, .secret, .stores, .save { margin-bottom: 26px; }
 
 /* password box for a Secret's .p12 / .pfx entries, shown when it has some */
 .password-row {
