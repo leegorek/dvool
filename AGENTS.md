@@ -11,7 +11,7 @@
 - third-party Go modules (each one asked for): `software.sslmate.com/src/go-pkcs12` (cerxplorer: PKCS#12 in Secrets)
 - frontend: plain HTML/CSS/JS, no framework, no build step
 - UI embedded in the binary via `embed`; ships as one static binary
-- build: Makefile (`run`, `build`, `cross` for linux/darwin amd64/arm64); `CGO_ENABLED=0` and `-trimpath` for all builds, so binaries are static
+- build: Makefile (`run`, `build`, `cross` for linux/darwin amd64/arm64, `check` = Definition of Done checks, also in the release workflow); `CGO_ENABLED=0` and `-trimpath` for all builds, so binaries are static
 - release: GoReleaser in GitHub Actions (`.github/workflows/release.yml`, `.goreleaser.yaml`); a pushed tag `v*` tests, builds and publishes a GitHub Release: `.deb` + `.rpm` (linux amd64/arm64, `/usr/bin/dvool`), `tar.gz` for all four targets, `checksums.txt`; output in `dist/` (git-ignored)
 
 ## Layout
@@ -102,9 +102,7 @@ Single source of truth for the tool list is the registry in `main.go`; details l
 - flags in `-h` come from the flag definitions; the README's "Command line" section must mention each flag (tested)
 
 ## Definition of Done
-- `gofmt -l .` reports nothing
-- `go vet ./...` and `go build ./...` pass
-- `go test ./...` passes (parsing code should have tests)
+- `make check` passes: `gofmt -l .` reports nothing, `go vet`, `go build` and `go test -count=1` pass (parsing code should have tests)
 - docs, "Current State" and demo data updated if behaviour changed
 - UI changes: check with `dev/uicheck.sh NAME [--input FILE]` (runs `dev/uishot.py` desktop and `--width 390`, light and `--dark`, and the scenarios in `tools/NAME/uitest/`; no sideways scroll, no JS errors, no failed scenario: exit status 1); a new scriptable UI behaviour gets a scenario; screenshots go to `screenshot/` (git-ignored); the user still checks in a real browser
 

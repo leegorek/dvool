@@ -6,7 +6,7 @@ DIST   := dist
 export CGO_ENABLED := 0
 GOBUILD := go build -trimpath
 
-.PHONY: run build cross clean
+.PHONY: run build cross check clean
 
 run:
 	go run .
@@ -22,6 +22,14 @@ cross:
 	GOOS=linux  GOARCH=arm64 $(GOBUILD) -o $(DIST)/$(BINARY)-linux-arm64  .
 	GOOS=darwin GOARCH=amd64 $(GOBUILD) -o $(DIST)/$(BINARY)-darwin-amd64 .
 	GOOS=darwin GOARCH=arm64 $(GOBUILD) -o $(DIST)/$(BINARY)-darwin-arm64 .
+
+# Definition of Done checks (AGENTS.md), also run by the release workflow:
+# formatting, vet, build and all tests, uncached.
+check:
+	@out=$$(gofmt -l .); if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi
+	go vet ./...
+	go build ./...
+	go test -count=1 ./...
 
 clean:
 	rm -rf $(BINARY) $(DIST)

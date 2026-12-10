@@ -121,7 +121,7 @@ machine and run without a C library or runtime on the target.
 ## Development
 
 ```sh
-go test ./...
+make check   # gofmt, go vet, build, all tests
 ```
 
 ```

@@ -20,8 +20,8 @@ anything during a review and never commit: the user picks what goes into
 
 1. **Read the state.** The scope's `AGENTS.md` (Current State, Rules) and
    `TODO.md`. Findings already in `TODO.md` are not new findings.
-2. **Definition of Done checks.** `gofmt -l .`, `go vet ./...`,
-   `go test -count=1 ./...` (prefix go commands as `AGENTS.md` says).
+2. **Definition of Done checks.** `make check` (gofmt, vet, build, tests
+   uncached).
 3. **Demo data** (tool scope). Run `demo/<tool>/gen.sh`, then the CLI with
    `-check` on every file in `demo/<tool>/local/` (with the passwords the
    demo README names), printing the exit codes on one line. Compare every exit code and notable output with what
