@@ -25,7 +25,7 @@ names the tool and may name the feature to focus on.
 
 ## Steps
 
-1. **Definition of Done:** `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...`.
+1. **Definition of Done:** `make check` (gofmt, vet, build, tests uncached).
 2. **Demos:** `sh demo/<name>/gen.sh`, build to `$TMPDIR/dvool`, run
    `dvool <name> -check` on every file in `demo/<name>/local/` (passwords
    from the demo README); compare each exit code and the output the demo
