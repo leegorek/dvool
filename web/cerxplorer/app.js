@@ -571,3 +571,22 @@ function keySection(keys) {
 }
 
 select(newTab());
+takeHandoff(active);
+
+// takeHandoff decodes a chain another tool handed over in the URL fragment
+// (sslxplorer's "Open in cerxplorer": #name=…&pem=…) in the first tab,
+// named after its source, then clears the fragment so a reload starts empty.
+function takeHandoff(tab) {
+  if (!location.hash.includes("pem=")) return;
+  const h = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, "", location.pathname);
+  const pem = h.get("pem") || "";
+  if (!pem) return;
+  tab.chain.value = pem;
+  const name = (h.get("name") || "").slice(0, 100);
+  if (name) {
+    setName(tab, name);
+    tab.manual = true; // the decode keeps this name
+  }
+  parse(tab, pem);
+}

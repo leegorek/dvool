@@ -38,6 +38,8 @@ to the repository root):
       "inview": true             ... is wholly inside its scrolling parents
                                  and the window (not scrolled out of view)
   {"screenshot": NAME}           DIR/<scenario>-NAME-<width>.png
+  {"follow": SEL}                load the link SEL's href in this page (a link
+                                 that opens a new tab is followed here)
   {"sleep": MS}                  pause (prefer expect, which waits)
 """
 import argparse, json, os, sys, time
@@ -110,6 +112,11 @@ def step(b, s, name, shots):
     elif "screenshot" in s:
         os.makedirs(shots, exist_ok=True)
         b.screenshot(os.path.join(shots, f"{name}-{s['screenshot']}-{b.width}.png"))
+    elif "follow" in s:
+        href = b.js(f"(() => {{ const e = ({FIND})({json.dumps(s['follow'])}); return e ? e.href : null; }})()")
+        if not href:
+            raise AssertionError(f"{s['follow']}: no visible link")
+        b.open(href)
     elif "sleep" in s:
         time.sleep(s["sleep"] / 1000)
     else:

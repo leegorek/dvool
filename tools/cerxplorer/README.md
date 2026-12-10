@@ -115,6 +115,8 @@ There is no colour when the output is piped or `NO_COLOR` is set.
 - paste into the box and press **Decode**, or use **Open file…**, or drop a
   file onto the box
 - a badge next to Decode shows what was detected
+- sslxplorer's **Open in cerxplorer** opens a new page with the server's
+  chain already decoded, in a tab named after the target
 - a keystore (`.p12`, `.pfx`, `.jks`), or a Secret with one, shows a
   password box; type the password and press Enter
 - the summary table is on top; below it is one card per certificate with all

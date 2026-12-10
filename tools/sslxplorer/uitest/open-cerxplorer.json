@@ -1,0 +1,12 @@
+{"page": "/sslxplorer/", "steps": [
+  {"type": "127.0.0.1:9441", "into": "#target", "note": "demo endpoint (openssl s_server), needs demo/sslxplorer/serve.sh"},
+  {"click": "#connect"},
+  {"expect": "#open-cerxplorer", "count": 1},
+  {"focus": "#open-cerxplorer"},
+  {"screenshot": "button"},
+  {"follow": "#open-cerxplorer", "note": "opens in a new tab in a real browser"},
+  {"expect": ".tab.active .tab-name", "text": "127.0.0.1:9441"},
+  {"expect": ".panel:not([hidden]) .cert", "count": 2},
+  {"expect": ".panel:not([hidden]) .results", "contains": "Chain (2 certificates"},
+  {"screenshot": "cerxplorer"}
+]}

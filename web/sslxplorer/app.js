@@ -98,8 +98,21 @@ function render(data) {
   if (data.address) results.append(connectionSection(data));
   const certs = data.certs || [];
   if (!certs.length) return;
-  results.append(summarySection(certs, "as the server sent them"));
+  const summary = summarySection(certs, "as the server sent them");
+  summary.querySelector("h2").append(openButton(data.target, certs));
+  results.append(summary);
   certs.forEach((c) => results.append(certCard(c)));
+}
+
+// openButton links to cerxplorer in a new browser tab, with the chain
+// (certificates only, all public) in the URL fragment, which the browser
+// never sends to the server; cerxplorer decodes it and clears it.
+function openButton(target, certs) {
+  const pem = certs.map((c) => c.pem).join("");
+  const href = "/cerxplorer/#" + new URLSearchParams({ name: target, pem });
+  const a = el("a", { class: "open-cerx", id: "open-cerxplorer", href, target: "_blank", rel: "noopener" }, "Open in cerxplorer");
+  a.prepend(icon("external", 13));
+  return a;
 }
 
 // connectionSection lists where it connected, the TLS parameters and the

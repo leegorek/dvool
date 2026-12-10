@@ -99,6 +99,8 @@ content), the connection failed or `-check` found problems, 2 usage error
   your company's root; kept for further probes until Clear
 - the Connection section lists the TLS parameters and the checks; below it
   the chain table and one card per certificate, each with its PEM and Copy
+- **Open in cerxplorer** (on the Chain heading) opens the chain as shown in
+  cerxplorer, in a new browser tab, to save or export it there
 
 ## API
 
