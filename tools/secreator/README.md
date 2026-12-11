@@ -87,6 +87,9 @@ Flags may come in any order. Exit codes: 0 ok, 1 the Secret cannot be made
   save dialog, so you pick the folder (a plain download where the browser
   has no such dialog, e.g. Firefox: there, "Always ask you where to save
   files" in its settings asks for the folder)
+- each tab holds one Secret and its results; **+** opens a new tab, ×
+  closes one; a tab is called `tab1`, `tab2`, … until Create names it
+  after the Secret; double-click a tab to give it your own name
 - nothing is kept: a reload starts empty
 
 ## API

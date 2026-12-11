@@ -38,7 +38,7 @@
 .row .value { min-height: 38px; padding: 8px 10px; }
 .row .value.binary { color: var(--muted); font-style: italic; }
 .row-actions { display: flex; gap: 6px; }
-#add { align-self: flex-start; } /* .pane is a flex column: do not stretch */
+.add { align-self: flex-start; } /* .pane is a flex column: do not stretch */
 @media (max-width: 600px) {
   .row { grid-template-columns: 1fr; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 }
@@ -64,14 +64,14 @@
   font-size: 13px;
 }
 .bundle-files li { display: contents; }
-#paste-passwords { grid-template-columns: max-content minmax(0, 280px); } /* no × for a pasted part */
+.paste-passwords { grid-template-columns: max-content minmax(0, 280px); } /* no × for a pasted part */
 .bundle-files .file-name { font-family: var(--mono, monospace); overflow-wrap: anywhere; min-width: 0; }
 .bundle-files .remove { justify-self: start; grid-column: 3; } /* keeps its column while the password is hidden */
 @media (max-width: 600px) {
   .bundle-files { grid-template-columns: minmax(0, 1fr) auto; }
   .bundle-files .file-name { grid-column: 1 / -1; }
   .bundle-files .remove { grid-column: 2; }
-  #paste-passwords { grid-template-columns: minmax(0, 1fr); }
+  .paste-passwords { grid-template-columns: minmax(0, 1fr); }
 }
 .bundle-files .file-password {
   padding: 5px 8px;

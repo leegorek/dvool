@@ -1,15 +1,15 @@
 {"page": "/secreator/", "note": "makes docs/secreator.png (copy screenshot/readme-secreator-1280.png); needs demo/secreator/gen.sh", "steps": [
-  {"type": "db", "into": "#name"},
-  {"type": "demo", "into": "#namespace"},
+  {"type": "db", "into": ".name"},
+  {"type": "demo", "into": ".namespace"},
   {"type": "DB_USER", "into": ".row .key"},
   {"type": "app", "into": ".row .value"},
-  {"click": "#add"},
+  {"click": ".add"},
   {"type": "DB_PASSWORD", "into": ".row:nth-child(2) .key"},
   {"upload": "demo/secreator/local/password.txt", "into": ".row:nth-child(2) .file"},
-  {"click": "#seal summary"},
-  {"file": "demo/secreator/local/sealing.crt", "into": "#cert"},
-  {"click": "#create"},
+  {"click": ".seal summary"},
+  {"file": "demo/secreator/local/sealing.crt", "into": ".cert"},
+  {"click": ".create"},
   {"expect": ".manifest .save", "texts": ["Save sealed-db.yml…", "Save db.yml…"]},
-  {"focus": "#create"},
+  {"focus": ".create"},
   {"screenshot": "secreator", "height": 1400}
 ]}
