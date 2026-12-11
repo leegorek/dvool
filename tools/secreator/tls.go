@@ -2,6 +2,7 @@ package secreator
 
 import (
 	"bytes"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
@@ -59,10 +60,29 @@ func tlsChecks(data map[string][]byte) []Check {
 		if err != nil || len(cas) == 0 {
 			out = append(out, Check{Name: "ca.crt", Status: "error", Result: "no PEM certificate found"})
 		} else {
-			out = append(out, Check{Name: "ca.crt", Status: "ok", Result: plural(len(cas), "certificate") + ": " + name(cerxplorer.Describe(cas)[0])})
+			r := plural(len(cas), "certificate") + ": " + name(cerxplorer.Describe(cas)[0])
+			if signs(cas, certs) {
+				r += "; signs tls.crt"
+			} else {
+				r += "; does not sign tls.crt (fine when ca.crt verifies the other side, e.g. servers or client certificates)"
+			}
+			out = append(out, Check{Name: "ca.crt", Status: "ok", Result: r})
 		}
 	}
 	return out
+}
+
+// signs tells whether a certificate of cas issued the top of the chain
+// (its last certificate) or is that certificate itself. Not a warning
+// either way: ca.crt is often the CA of the other side (a truststore).
+func signs(cas, chain []*x509.Certificate) bool {
+	top := chain[len(chain)-1]
+	for _, ca := range cas {
+		if bytes.Equal(ca.Raw, top.Raw) || (bytes.Equal(ca.RawSubject, top.RawIssuer) && top.CheckSignatureFrom(ca) == nil) {
+			return true
+		}
+	}
+	return false
 }
 
 // name is how a certificate is called in a check: its CN, else its subject.

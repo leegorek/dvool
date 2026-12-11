@@ -192,6 +192,16 @@ func TestTLS(t *testing.T) {
 		return Request{Name: "web-tls", Type: TypeTLS, Data: append([]Entry{{Key: "tls.crt", Value: crt}, {Key: "tls.key", Value: k}}, extra...)}
 	}
 
+	// ca.crt says whether it signs tls.crt; green either way (a truststore
+	// is often the other side's CA).
+	other := selfSigned(t, "Other CA", ecKey(t), inAYear)
+	for ca, want := range map[string]string{cert: "; signs tls.crt", other: "; does not sign tls.crt (fine when"} {
+		res := Process(tlsReq(cert, keyPEM(t, key), Entry{Key: "ca.crt", Value: ca}))
+		if len(res.Checks) != 3 || res.Checks[2].Status != "ok" || !strings.Contains(res.Checks[2].Result, want) {
+			t.Errorf("ca.crt: %+v, want %q", res.Checks, want)
+		}
+	}
+
 	// An empty ca.crt row is an error: fill it or remove the row.
 	if res := Process(tlsReq(cert, keyPEM(t, key), Entry{Key: "ca.crt", Value: " "})); !strings.Contains(res.Error, "ca.crt is empty") {
 		t.Errorf("empty ca.crt: %q", res.Error)
@@ -411,6 +421,10 @@ func TestSplit(t *testing.T) {
 	f = Split(ins("", []byte(pemOf(leafDER)), []byte(keyText), []byte(pemOf(caDER))))
 	if f.Error != "" || f.TLSCrt != pemOf(leafDER) || f.CACrt != pemOf(caDER) || f.TLSKey == "" {
 		t.Errorf("pem files: %+v", f)
+	}
+	res = Process(Request{Name: "web", Type: TypeTLS, Data: []Entry{{Key: "tls.crt", Value: f.TLSCrt}, {Key: "tls.key", Value: f.TLSKey}, {Key: "ca.crt", Value: f.CACrt}}})
+	if len(res.Checks) != 3 || !strings.HasSuffix(res.Checks[2].Result, "; signs tls.crt") {
+		t.Errorf("CA signs the leaf: %+v", res.Checks)
 	}
 	// No CA anywhere: tls.crt and tls.key, ca.crt empty.
 	if f := Split(ins("", []byte(pemOf(leafDER)), []byte(keyText))); f.Error != "" || f.TLSKey == "" || f.CACrt != "" {

@@ -158,6 +158,9 @@ one when you can.
 `tls.key` one unencrypted PEM private key (PKCS#8, PKCS#1 or EC) that
 matches the leaf. An expired leaf or a chain in the wrong order is a
 warning; a key that does not match, or input that is not PEM, stops it.
+The `ca.crt` check says whether it signs `tls.crt`; either is fine, as
+`ca.crt` often verifies the other side (servers the app connects to, or
+client certificates), so read it when the CA should be `tls.crt`'s.
 `ca.crt` is optional, but an empty `ca.crt` row is an error (a CA more
 likely forgotten than left out): remove the row for a Secret without one.
 
