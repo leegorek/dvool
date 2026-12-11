@@ -161,6 +161,11 @@ quoted.
 
 ## Limits
 
-- all values together up to 1 MiB, the most Kubernetes stores in a Secret
+- all keys and values together up to 1 MiB, the most Kubernetes stores in
+  a Secret; at most 1000 keys
+- the sealing certificate: an RSA key of 2048 to 8192 bits (controllers
+  use 4096 by default)
+- TLS split: at most 32 inputs, and 32 base64 parts in a paste; opening
+  keystores stops after about 10 seconds per request
 - types: Opaque and `kubernetes.io/tls`
 - YAML only

@@ -34,6 +34,13 @@ type sealer struct {
 	rand  io.Reader // crypto/rand; tests may replace it
 }
 
+// minRSABits and maxRSABits bound the controller's key size: below is not
+// safe (Go refuses it), above is no real controller and slow to seal with.
+const (
+	minRSABits = 2048
+	maxRSABits = 8192
+)
+
 // newSealer reads the controller's certificate (PEM, base64 or DER, as
 // cerxplorer detects them) and checks the scope. The Check describes the
 // certificate; an expired one is a warning, as the controller keeps old
@@ -54,6 +61,9 @@ func newSealer(certText, scope string) (*sealer, Check, error) {
 	pub, ok := cert.PublicKey.(*rsa.PublicKey)
 	if !ok {
 		return nil, Check{}, errors.New("sealing certificate: not an RSA key; sealed-secrets controllers use RSA")
+	}
+	if bits := pub.N.BitLen(); bits < minRSABits || bits > maxRSABits {
+		return nil, Check{}, fmt.Errorf("sealing certificate: RSA %d bits; sealed-secrets controllers use %d to %d (4096 by default)", bits, minRSABits, maxRSABits)
 	}
 	c := Check{Name: "Sealing certificate", Status: "ok", Result: certName(cert) + fmt.Sprintf(", RSA %d bits, valid until %s; scope %s", pub.N.BitLen(), cert.NotAfter.UTC().Format(time.DateOnly), scope)}
 	if now := time.Now(); now.After(cert.NotAfter) {

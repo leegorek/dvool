@@ -504,6 +504,10 @@ func TestSplit(t *testing.T) {
 
 func TestSealErrors(t *testing.T) {
 	_, cert := controller(t)
+	small, err := rsa.GenerateKey(rand.Reader, 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
 	data := []Entry{{Key: "a", Value: "b"}}
 	for _, tt := range []struct {
 		req  Request
@@ -512,6 +516,7 @@ func TestSealErrors(t *testing.T) {
 		{Request{Name: "app", Namespace: "x", Data: data, SealCert: cert, Scope: "wide"}, "scope \"wide\" is not valid"},
 		{Request{Name: "app", Namespace: "x", Data: data, SealCert: "junk"}, "no certificate found"},
 		{Request{Name: "app", Namespace: "x", Data: data, SealCert: selfSigned(t, "ec", ecKey(t), inAYear)}, "not an RSA key"},
+		{Request{Name: "app", Namespace: "x", Data: data, SealCert: selfSigned(t, "small", small, inAYear)}, "RSA 1024 bits; sealed-secrets controllers use 2048 to 8192"},
 	} {
 		if res := Process(tt.req); !strings.Contains(res.Error, tt.want) || res.Sealed != "" || res.Secret != "" {
 			t.Errorf("%+v: error %q, want %q", tt.req.Scope, res.Error, tt.want)
@@ -682,4 +687,49 @@ func ins(pw string, data ...[]byte) []Input {
 		out = append(out, Input{Data: d, Password: pw})
 	}
 	return out
+}
+
+func TestLimits(t *testing.T) {
+	// Keys: at most maxKeys, and key names count toward maxData.
+	var many []Entry
+	for i := 0; i <= maxKeys; i++ {
+		many = append(many, Entry{Key: fmt.Sprintf("k%d", i), Value: "v"})
+	}
+	if res := Process(Request{Name: "app", Data: many}); !strings.Contains(res.Error, "more than 1000 keys") {
+		t.Errorf("keys: %q", res.Error)
+	}
+	if res := Process(Request{Name: "app", Data: many[:maxKeys]}); res.Error != "" {
+		t.Errorf("%d keys: %q", maxKeys, res.Error)
+	}
+	long := strings.Repeat("k", 253)
+	var big []Entry
+	for i := 0; i < 600; i++ {
+		big = append(big, Entry{Key: fmt.Sprintf("%s%d", long[:240], i), Value: strings.Repeat("v", 1700)})
+	}
+	if res := Process(Request{Name: "app", Data: big}); !strings.Contains(res.Error, "keys and values add up to more than 1 MiB") {
+		t.Errorf("size with keys: %q", res.Error)
+	}
+
+	// Split: at most maxPieces inputs or pasted parts.
+	pemIn := Input{Data: []byte("-----BEGIN CERTIFICATE-----\n")}
+	var inputs []Input
+	for i := 0; i <= maxPieces; i++ {
+		inputs = append(inputs, pemIn)
+	}
+	if f := Split(inputs); !strings.Contains(f.Error, "33 inputs; at most 32") {
+		t.Errorf("inputs: %q", f.Error)
+	}
+	paste := strings.Repeat("QUJD\n\n", maxPieces+1)
+	if f := Split([]Input{{Data: []byte(paste)}}); !strings.Contains(f.Error, "33 base64 parts; at most 32") {
+		t.Errorf("parts: %q", f.Error)
+	}
+
+	// Split: one time budget for the whole request, checked between parts.
+	old := splitBudget
+	splitBudget = -1
+	defer func() { splitBudget = old }()
+	ca := base64.StdEncoding.EncodeToString([]byte(selfSigned(t, "ca", ecKey(t), inAYear)))
+	if f := Split([]Input{{Data: []byte(ca + "\n\nREVG")}}); !strings.Contains(f.Error, "gave up after") {
+		t.Errorf("budget: %q", f.Error)
+	}
 }

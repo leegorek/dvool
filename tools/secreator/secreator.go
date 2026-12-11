@@ -18,8 +18,13 @@ const (
 	TypeTLS    = "kubernetes.io/tls"
 )
 
-// maxData is what Kubernetes allows in one Secret (all values together).
+// maxData is what Kubernetes allows in one Secret (all keys and values
+// together).
 const maxData = 1 << 20
+
+// maxKeys caps the keys of one Secret: each costs an RSA encryption when
+// sealing; real Secrets have a few, rarely hundreds.
+const maxKeys = 1000
 
 // Entry is one data key and its value.
 type Entry struct {
@@ -176,11 +181,14 @@ func build(r Request) (*secret, error) {
 				return nil, fmt.Errorf("key %q: the file's content is not valid base64", key)
 			}
 		}
-		total += len(v)
+		total += len(key) + len(v)
 		if total > maxData {
-			return nil, errors.New("the values add up to more than 1 MiB, the most Kubernetes stores in one Secret")
+			return nil, errors.New("the keys and values add up to more than 1 MiB, the most Kubernetes stores in one Secret")
 		}
 		s.data[key] = v
+		if len(s.data) > maxKeys {
+			return nil, fmt.Errorf("more than %d keys in one Secret", maxKeys)
+		}
 	}
 	if s.Type == TypeTLS {
 		for _, k := range []string{"tls.crt", "tls.key"} {

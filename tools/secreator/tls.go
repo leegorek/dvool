@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/leegorek/dvool/tools/cerxplorer"
@@ -96,6 +97,14 @@ type SplitResult struct {
 	NeedPassword []int `json:"needPassword,omitempty"`
 }
 
+// maxPieces caps the inputs, and the parts of a paste, that one Split
+// takes: a keystore, a truststore and some PEM files need a handful.
+const maxPieces = 32
+
+// splitBudget caps the time one Split spends opening keystores, on top of
+// cerxplorer's budget per keystore: checked before each part.
+var splitBudget = 10 * time.Second
+
 // piece is one part of an input that Split parses on its own.
 type piece struct {
 	data     []byte
@@ -117,6 +126,9 @@ type piece struct {
 // Each input has its own keystore password; an input without one uses the
 // first password given (one password for a keystore and truststore).
 func Split(inputs []Input) SplitResult {
+	if len(inputs) > maxPieces {
+		return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("%d inputs; at most %d at once", len(inputs), maxPieces)}}
+	}
 	first := ""
 	for _, in := range inputs {
 		if in.Password != "" {
@@ -136,6 +148,9 @@ func Split(inputs []Input) SplitResult {
 			label = fmt.Sprintf("input #%d", i+1)
 		}
 		parts := splitPaste(in.Data)
+		if len(parts) > maxPieces {
+			return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("%s: %d base64 parts; at most %d at once", label, len(parts), maxPieces)}}
+		}
 		for j, d := range parts {
 			l := label
 			if len(parts) > 1 {
@@ -146,7 +161,6 @@ func Split(inputs []Input) SplitResult {
 				if pemAt >= 0 {
 					p := &pieces[pemAt]
 					p.data = append(append(p.data, '\n'), d...)
-					p.label = strings.Join(pemLabels, " + ")
 					continue
 				}
 				pemAt = len(pieces)
@@ -156,11 +170,22 @@ func Split(inputs []Input) SplitResult {
 		}
 	}
 
+	if len(pieces) > maxPieces {
+		return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("%d inputs and parts; at most %d at once", len(pieces), maxPieces)}}
+	}
+	if pemAt >= 0 && len(pemLabels) > 1 {
+		pieces[pemAt].label = strings.Join(pemLabels, " + ")
+	}
+
+	start := time.Now()
 	var out SplitResult
 	var trust, keyCA []string
 	trusted := false
 	keyFrom := ""
-	for _, p := range pieces {
+	for i, p := range pieces {
+		if i > 0 && time.Since(start) > splitBudget {
+			return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("gave up after %s: the keystores take too long to open; give fewer at once", splitBudget)}}
+		}
 		where := ""
 		if len(pieces) > 1 {
 			where = p.label + ": "
