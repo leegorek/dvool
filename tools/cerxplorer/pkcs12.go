@@ -22,6 +22,9 @@ type StoreInfo struct {
 	Name   string `json:"name"`   // Secret data key, e.g. "truststore.p12", or "PKCS#12" / "JKS" for a file on its own
 	Status string `json:"status"` // "ok", "warn" (password needed) or "error"
 	Result string `json:"result"` // human-readable outcome
+	// Password: "needed" (none given) or "wrong" when the password kept
+	// the store (or its keys) closed; empty otherwise.
+	Password string `json:"password,omitempty"`
 }
 
 // store is the opened content of a keystore file (PKCS#12 or JKS).
@@ -87,9 +90,9 @@ func openStoreUntil(name string, data []byte, password string, deadline time.Tim
 	case firstErr != nil:
 		info.Status, info.Result = "error", "Could not read: "+firstErr.Error()
 	case password == "":
-		info.Status, info.Result = "warn", "Password needed — enter it to open this store"
+		info.Status, info.Result, info.Password = "warn", "Password needed — enter it to open this store", "needed"
 	default:
-		info.Status, info.Result = "error", "Wrong password"
+		info.Status, info.Result, info.Password = "error", "Wrong password", "wrong"
 	}
 	return nil, info
 }

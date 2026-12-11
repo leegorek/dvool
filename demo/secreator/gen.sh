@@ -47,6 +47,8 @@ openssl pkcs12 -export -in tls.crt -inkey tls.key \
   -passout pass:demo -out keystore-noca.p12
 openssl pkcs12 -export -nokeys -in ca.crt -jdktrust anyExtendedKeyUsage \
   -passout pass:trust -out truststore.p12
+# Both as base64, an empty line between: what you copy from a server.
+{ base64 -w0 keystore-noca.p12; printf '\n\n'; base64 -w0 truststore.p12; echo; } > stores.b64
 openssl genpkey -algorithm ec -pkeyopt ec_paramgen_curve:P-256 -out other.key 2>/dev/null
 
 # Values for an Opaque Secret: a password file (no newline), an env file,

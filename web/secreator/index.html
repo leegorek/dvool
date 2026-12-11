@@ -42,6 +42,7 @@
         <summary>Fill from files or paste</summary>
         <p class="hint">A PEM bundle, keystore and truststore (.p12 / .jks, or their base64: several separated by an empty line) or a Secret: split into tls.crt, tls.key and ca.crt.</p>
         <textarea id="bundle-input" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;… certificates and the private key, in any order …"></textarea>
+        <ul class="bundle-files" id="paste-passwords" hidden></ul>
         <ul class="bundle-files" id="bundle-files" hidden></ul>
         <template id="bundle-file-template">
           <li><span class="file-name"></span><input type="password" class="file-password" autocomplete="off" spellcheck="false" placeholder="password; empty: the first given" hidden><button class="ghost small remove" type="button" title="Remove this file" aria-label="Remove this file"></button></li>
@@ -50,7 +51,6 @@
           <button class="primary small" id="fill" type="button">Fill</button>
           <button class="ghost small" id="open-bundle" type="button">Open files…</button>
           <input type="file" id="bundle-file" multiple hidden>
-          <input type="password" id="bundle-password" autocomplete="off" spellcheck="false" placeholder="keystore password" aria-label="Keystore password" hidden>
           <span class="note" id="bundle-status"></span>
         </div>
       </details>

@@ -64,14 +64,16 @@
   font-size: 13px;
 }
 .bundle-files li { display: contents; }
+#paste-passwords { grid-template-columns: max-content minmax(0, 280px); } /* no × for a pasted part */
 .bundle-files .file-name { font-family: var(--mono, monospace); overflow-wrap: anywhere; min-width: 0; }
 .bundle-files .remove { justify-self: start; grid-column: 3; } /* keeps its column while the password is hidden */
 @media (max-width: 600px) {
   .bundle-files { grid-template-columns: minmax(0, 1fr) auto; }
   .bundle-files .file-name { grid-column: 1 / -1; }
   .bundle-files .remove { grid-column: 2; }
+  #paste-passwords { grid-template-columns: minmax(0, 1fr); }
 }
-#bundle-password, .bundle-files .file-password {
+.bundle-files .file-password {
   padding: 5px 8px;
   border: 1px solid var(--border-strong);
   border-radius: 6px;
@@ -80,7 +82,7 @@
   font-size: 12.5px;
   min-width: 0;
 }
-#bundle-password:focus, .bundle-files .file-password:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.bundle-files .file-password:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 
 .results:not(:empty) { margin-top: 26px; }
 .results.stale { opacity: 0.45; transition: opacity 0.15s; } /* a run is on its way */

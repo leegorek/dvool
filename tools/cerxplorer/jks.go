@@ -259,7 +259,7 @@ func openJKS(name string, data []byte, password string) (*store, StoreInfo) {
 		if len(st.chains) > 0 {
 			unchecked = "private keys and integrity"
 		}
-		info.Status, info.Result = "error", "Wrong password — "+info.Result+"; "+unchecked+" not checked"
+		info.Status, info.Result, info.Password = "error", "Wrong password — "+info.Result+"; "+unchecked+" not checked", "wrong"
 		return st, info
 	}
 	if password == "" {
@@ -267,7 +267,7 @@ func openJKS(name string, data []byte, password string) (*store, StoreInfo) {
 		if locked > 0 {
 			need = fmt.Sprintf("read %s and check its integrity", plural(locked, "private key"))
 		}
-		info.Status, info.Result = "warn", info.Result+" — password needed to "+need
+		info.Status, info.Result, info.Password = "warn", info.Result+" — password needed to "+need, "needed"
 	}
 	return st, info
 }

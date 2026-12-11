@@ -12,6 +12,7 @@
 | `ca.crt` | the CA that signed `tls.crt`, for `ca.crt` |
 | `bundle.pem` | key, CA and leaf in one file: split by `-bundle` / Fill |
 | `keystore.p12` | the same as a PKCS#12 keystore, password `demo` |
+| `stores.b64` | the two below as base64, an empty line between: paste into Fill, each part gets its own password box |
 | `keystore-noca.p12`, `truststore.p12` | keystore without the CA (password `demo`), Java truststore with it (password `trust`): give both, `ca.crt` comes from the truststore |
 | `other.key` | a key that does not match `tls.crt`: the TLS check fails |
 | `sealing.crt` | a sealed-secrets controller's certificate (RSA 4096) |

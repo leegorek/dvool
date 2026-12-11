@@ -147,6 +147,9 @@ func Split(inputs []Input) SplitResult {
 		if label == "" {
 			label = fmt.Sprintf("input #%d", i+1)
 		}
+		if len(bytes.TrimSpace(in.Data)) == 0 {
+			continue // an empty box or file: skipped, the others keep their numbers
+		}
 		parts := splitPaste(in.Data)
 		if len(parts) > maxPieces {
 			return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("%s: %d base64 parts; at most %d at once", label, len(parts), maxPieces)}}
@@ -155,6 +158,9 @@ func Split(inputs []Input) SplitResult {
 			l := label
 			if len(parts) > 1 {
 				l = fmt.Sprintf("%s, part #%d", label, j+1)
+			}
+			if dec, ok := pemFromBase64(d); ok {
+				d = dec // a Secret's tls.crt / tls.key field, copied as it is
 			}
 			if isPEM(d) {
 				pemLabels = append(pemLabels, l)
@@ -170,6 +176,9 @@ func Split(inputs []Input) SplitResult {
 		}
 	}
 
+	if len(pieces) == 0 {
+		return SplitResult{Files: cerxplorer.Files{Error: "nothing to split: paste or open a file"}}
+	}
 	if len(pieces) > maxPieces {
 		return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("%d inputs and parts; at most %d at once", len(pieces), maxPieces)}}
 	}
@@ -192,19 +201,30 @@ func Split(inputs []Input) SplitResult {
 		}
 		in, binary := asText(p.data)
 		res := cerxplorer.Parse(cerxplorer.Request{Input: in, Binary: binary, Password: p.password})
+		f := res.Files(true)
+		// A store its password keeps closed matters only when the key
+		// does not come without it (a Secret's tls.key beside its
+		// keystore.p12 does): else ask for the password, rather than read
+		// a locked keystore's certificates as a truststore.
+		locked := ""
 		for _, st := range res.Stores {
-			if st.Status == "warn" || st.Result == "Wrong password" {
-				out.NeedPassword = append(out.NeedPassword, p.input)
-				if out.Error == "" {
-					out.Error = where + st.Result
-				}
+			if st.Password != "" && f.Error != "" {
+				locked = st.Result
 				break
 			}
 		}
-		if out.Error != "" {
+		if locked != "" {
+			if len(out.NeedPassword) == 0 || out.NeedPassword[len(out.NeedPassword)-1] != p.input {
+				out.NeedPassword = append(out.NeedPassword, p.input)
+			}
+			if out.Error == "" {
+				out.Error = where + locked
+			}
 			continue // collect every input that needs a password
 		}
-		f := res.Files(true)
+		if out.Error != "" {
+			continue
+		}
 		if f.Error != "" && res.Save != nil && !res.Save.Key {
 			f = res.Files(false) // no key for a leaf: CA certificates (a truststore)
 		}
@@ -244,6 +264,20 @@ func Split(inputs []Input) SplitResult {
 		}
 	}
 	return out
+}
+
+// pemFromBase64 returns the PEM text a base64 blob holds (a Secret's data
+// field), or false.
+func pemFromBase64(data []byte) ([]byte, bool) {
+	s := strings.Join(strings.Fields(string(data)), "")
+	if len(s) == 0 || len(s) > base64.StdEncoding.EncodedLen(maxData) {
+		return nil, false
+	}
+	dec, err := base64.StdEncoding.DecodeString(s)
+	if err != nil || !isPEM(dec) {
+		return nil, false
+	}
+	return dec, true
 }
 
 // isPEM tells text with a PEM block from a keystore, base64 or a Secret.

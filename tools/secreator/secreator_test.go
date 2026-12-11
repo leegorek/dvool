@@ -442,6 +442,35 @@ func TestSplit(t *testing.T) {
 		t.Errorf("wrong password: %+v", f)
 	}
 
+	// A Secret with PEM keys beside a locked keystore (cert-manager): no
+	// password needed, the PEM keys give the split.
+	certManager := "apiVersion: v1\nkind: Secret\ntype: kubernetes.io/tls\ndata:\n  tls.crt: " + b64([]byte(pemOf(leafDER))) +
+		"\n  tls.key: " + b64([]byte(keyText)) + "\n  ca.crt: " + b64([]byte(pemOf(caDER))) + "\n  keystore.p12: " + b64(ksCA) + "\n"
+	if f := Split(ins("", []byte(certManager))); f.Error != "" || f.TLSKey == "" || f.CACrt != pemOf(caDER) || f.NeedPassword != nil {
+		t.Errorf("cert-manager Secret, no password: %q %v", f.Error, f.NeedPassword)
+	}
+	if f := Split(ins("wrong", []byte(certManager))); f.Error != "" {
+		t.Errorf("cert-manager Secret, wrong password: %q", f.Error)
+	}
+	// Base64 of tls.crt and tls.key, as a Secret's data fields: joined as
+	// PEM, as files and pasted together.
+	b64crt, b64key := []byte(b64([]byte(pemOf(leafDER)))), []byte(b64([]byte(keyText)))
+	for name, in := range map[string][]Input{
+		"files":  ins("", b64crt, b64key),
+		"pasted": ins("", []byte(string(b64crt)+"\n\n"+string(b64key)+"\n")),
+	} {
+		if f := Split(in); f.Error != "" || f.TLSCrt != pemOf(leafDER) || f.TLSKey == "" {
+			t.Errorf("base64 PEM %s: %+v", name, f)
+		}
+	}
+	// Blank inputs keep their numbers: needPassword names the keystore.
+	if f := Split([]Input{{Data: []byte("  ")}, {Data: ks}}); fmt.Sprint(f.NeedPassword) != "[2]" {
+		t.Errorf("blank first: %v %q", f.NeedPassword, f.Error)
+	}
+	if f := Split([]Input{{Data: []byte(" ")}}); !strings.Contains(f.Error, "nothing to split") {
+		t.Errorf("all blank: %q", f.Error)
+	}
+
 	// A password per input; an input without one takes the first given.
 	ts2, err := pkcs12.Modern.EncodeTrustStore([]*x509.Certificate{caCert}, "other")
 	if err != nil {

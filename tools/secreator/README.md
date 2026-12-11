@@ -78,8 +78,8 @@ Flags may come in any order. Exit codes: 0 ok, 1 the Secret cannot be made
 - **TLS** gives the rows `tls.crt`, `tls.key` and `ca.crt`; **Fill from
   files or paste** splits a bundle, a keystore and truststore (open both at
   once, or paste their base64 with an empty line between) or a Secret into
-  them; a password box shows for each input that needs one (empty: the
-  first password given)
+  them; a password box shows for each file or pasted part that needs one
+  (empty: the first password given)
 - **Seal like kubeseal**: paste or open the controller's certificate and
   pick the scope
 - **Create** shows the checks and the YAML; **Copy** or **Save** each
@@ -102,7 +102,7 @@ password or got a wrong one).
 ### TLS from several inputs
 
 All PEM inputs are read as one, so `tls.crt`, `tls.key` and `ca.crt` may
-come as three files; every other input (keystore, truststore, Secret) is
+come as three files, or as base64 of each (a Secret's data fields); every other input (keystore, truststore, Secret) is
 split on its own. The one with the private key of a leaf gives `tls.crt`
 and `tls.key` (two such inputs are an error). `ca.crt` holds the
 certificates of the inputs without a key (truststores, CA files), each
@@ -110,7 +110,9 @@ once and none already in `tls.crt`; with no such input, the roots found
 beside the key, so a truststore wins over the CA inside a keystore. No CA
 at all leaves `ca.crt` empty (the command line leaves it out). Each input
 has its own password; one without takes the first password given, so one
-password opens a keystore and truststore that share it. A pasted
+password opens a keystore and truststore that share it. A password is
+asked for only when the key cannot be had without it: a Secret with
+`tls.key` beside its `keystore.p12` needs none. A pasted
 text without PEM or YAML is read as base64 blobs separated by empty lines.
 A truststore made with `openssl pkcs12 -nokeys` but without `-jdktrust`
 has no Java trust marker and cannot be read (Java does not trust it

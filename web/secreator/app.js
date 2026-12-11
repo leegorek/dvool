@@ -81,16 +81,20 @@ certFile.addEventListener("change", async () => {
 // truststore.p12) are held as given, binary ones as base64, and listed in
 // place of the paste box, each with its own password (empty: the server
 // uses the first given); × drops one, the box returns when none is left.
+// A pasted text of base64 blobs (an empty line between) goes as one input
+// per blob, so each gets its own password box, listed under the box.
 // A password box shows only once the server says that input needs it
-// (needPassword), and stays until Clear or another pick.
+// (needPassword), and stays until Clear or another pick (or a paste with
+// another number of blobs).
 const bundle = document.getElementById("bundle");
 const bundleInput = document.getElementById("bundle-input");
 const bundleFile = document.getElementById("bundle-file");
-const bundlePassword = document.getElementById("bundle-password");
+const pasteList = document.getElementById("paste-passwords");
 const bundleStatus = document.getElementById("bundle-status");
 const bundleList = document.getElementById("bundle-files");
 const bundleFileTemplate = document.getElementById("bundle-file-template");
 let bundleFiles = [];
+let pasteBoxes = []; // per pasted part: {el, password, shown}
 document.getElementById("open-bundle").prepend(icon("folder", 13));
 document.getElementById("open-bundle").addEventListener("click", () => bundleFile.click());
 bundleFile.addEventListener("change", async () => {
@@ -133,14 +137,48 @@ function clearFilled() {
 }
 
 // setBundleFiles shows the opened files (with their passwords) in place of
-// the paste box and its password, or the box when there are none.
+// the paste box and its passwords, or the box when there are none.
 function setBundleFiles(files) {
   bundleFiles = files;
   bundleList.replaceChildren(...files.map((f) => f.el));
   bundleList.hidden = !files.length;
   bundleInput.hidden = !!files.length;
-  bundlePassword.hidden = true;
+  setPasteBoxes(0);
 }
+
+// pasteParts splits a paste as the server does: base64 blobs separated by
+// an empty line; PEM or a Secret (YAML, JSON) stays whole.
+function pasteParts(text) {
+  if (text.includes("-----BEGIN") || /[:{]/.test(text)) return [text];
+  const parts = text.split(/\r?\n[ \t]*\r?\n/).map((p) => p.trim()).filter((p) => p);
+  return parts.length ? parts : [text];
+}
+
+// setPasteBoxes makes n hidden password boxes, one per pasted part.
+function setPasteBoxes(n) {
+  pasteBoxes = [];
+  for (let i = 0; i < n; i++) {
+    const node = bundleFileTemplate.content.firstElementChild.cloneNode(true);
+    node.querySelector(".remove").remove();
+    const label = n > 1 ? `pasted part #${i + 1}` : "pasted text";
+    node.querySelector(".file-name").textContent = label;
+    const password = node.querySelector(".file-password");
+    password.setAttribute("aria-label", `Password of the ${label}`);
+    password.hidden = false;
+    password.addEventListener("keydown", enterFills);
+    pasteBoxes.push({ el: node, password, shown: false });
+  }
+  showPasteBoxes();
+}
+
+function showPasteBoxes() {
+  const shown = pasteBoxes.filter((b) => b.shown);
+  pasteList.replaceChildren(...shown.map((b) => b.el));
+  pasteList.hidden = !shown.length;
+}
+bundleInput.addEventListener("input", () => {
+  if (pasteParts(bundleInput.value).length !== pasteBoxes.length) setPasteBoxes(0);
+});
 
 function enterFills(e) {
   if (e.key === "Enter") {
@@ -148,14 +186,18 @@ function enterFills(e) {
     fill();
   }
 }
-bundlePassword.addEventListener("keydown", enterFills);
 document.getElementById("fill").addEventListener("click", fill);
 
 async function fill() {
   bundleStatus.textContent = "";
-  const inputs = bundleFiles.length
-    ? bundleFiles.map((f) => ({ input: f.input, binary: f.binary, name: f.name, password: f.password.value || undefined }))
-    : [{ input: bundleInput.value, password: bundlePassword.value || undefined }];
+  let inputs;
+  if (bundleFiles.length) {
+    inputs = bundleFiles.map((f) => ({ input: f.input, binary: f.binary, name: f.name, password: f.password.value || undefined }));
+  } else {
+    const parts = pasteParts(bundleInput.value);
+    if (parts.length !== pasteBoxes.length) setPasteBoxes(parts.length);
+    inputs = parts.map((p, i) => ({ input: p, name: parts.length > 1 ? `part #${i + 1}` : undefined, password: pasteBoxes[i].password.value || undefined }));
+  }
   if (!inputs.some((i) => i.input.trim())) return;
   const req = { inputs };
   try {
@@ -163,8 +205,15 @@ async function fill() {
     const f = JSON.parse(await res.text(), visibleText);
     if (f.error) {
       showError("Fill: " + f.error);
-      const boxes = (f.needPassword || []).map((i) => (bundleFiles.length ? bundleFiles[i - 1].password : bundlePassword));
-      boxes.forEach((b) => (b.hidden = false));
+      let boxes;
+      if (bundleFiles.length) {
+        boxes = (f.needPassword || []).map((i) => bundleFiles[i - 1].password);
+        boxes.forEach((b) => (b.hidden = false));
+      } else {
+        (f.needPassword || []).forEach((i) => (pasteBoxes[i - 1].shown = true));
+        showPasteBoxes();
+        boxes = (f.needPassword || []).map((i) => pasteBoxes[i - 1].password);
+      }
       const empty = boxes.find((b) => !b.value) || boxes[0];
       if (empty) empty.focus();
       return;
@@ -196,7 +245,6 @@ document.getElementById("clear").addEventListener("click", () => {
   bundle.open = false;
   bundleInput.value = "";
   setBundleFiles([]);
-  bundlePassword.value = "";
   bundleStatus.textContent = "";
   rows.splice(0).forEach((r) => r.el.remove());
   addRow();

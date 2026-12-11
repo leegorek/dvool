@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"net/http"
-	"strings"
 )
 
 // maxRequest caps the request body.
@@ -48,13 +47,8 @@ func handleSplit(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		if strings.TrimSpace(string(data)) != "" {
-			inputs = append(inputs, Input{Data: data, Password: in.Password, Name: in.Name})
-		}
-	}
-	if len(inputs) == 0 {
-		writeJSON(w, map[string]string{"error": "nothing to split: paste or open a file"})
-		return
+		// Blank ones too: Split skips them, needPassword counts them.
+		inputs = append(inputs, Input{Data: data, Password: in.Password, Name: in.Name})
 	}
 	writeJSON(w, Split(inputs))
 }

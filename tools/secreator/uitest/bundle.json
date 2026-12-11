@@ -46,6 +46,18 @@
   {"click": ".bundle-files li:nth-child(2) .remove"},
   {"click": ".bundle-files li:nth-child(1) .remove"},
   {"expect": "#bundle-input", "count": 1, "note": "the paste box is back"},
+  {"file": "demo/secreator/local/stores.b64", "into": "#bundle-input", "note": "two base64 keystores pasted"},
+  {"click": "#fill"},
+  {"expect": "#error", "contains": "part #1: Password needed"},
+  {"expect": "#paste-passwords .file-password", "count": 2, "note": "one password box per part"},
+  {"type": "demo", "into": "#paste-passwords li:nth-child(1) .file-password"},
+  {"key": "Enter"},
+  {"expect": "#error", "contains": "part #2: Wrong password"},
+  {"type": "trust", "into": "#paste-passwords li:nth-child(2) .file-password"},
+  {"screenshot": "paste"},
+  {"key": "Enter"},
+  {"expect": "#error", "count": 0},
+  {"expect": "#bundle-status", "text": "Filled tls.crt, tls.key, ca.crt"},
   {"click": "#clear"},
   {"expect": "#bundle", "count": 0}
 ]}
