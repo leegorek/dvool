@@ -22,6 +22,9 @@ type StoreInfo struct {
 	Name   string `json:"name"`   // Secret data key, e.g. "truststore.p12", or "PKCS#12" / "JKS" for a file on its own
 	Status string `json:"status"` // "ok", "warn" (password needed) or "error"
 	Result string `json:"result"` // human-readable outcome
+	// Password: "needed" (none given) or "wrong" when the password kept
+	// the store (or its keys) closed; empty otherwise.
+	Password string `json:"password,omitempty"`
 }
 
 // store is the opened content of a keystore file (PKCS#12 or JKS).
@@ -87,9 +90,9 @@ func openStoreUntil(name string, data []byte, password string, deadline time.Tim
 	case firstErr != nil:
 		info.Status, info.Result = "error", "Could not read: "+firstErr.Error()
 	case password == "":
-		info.Status, info.Result = "warn", "Password needed — enter it to open this store"
+		info.Status, info.Result, info.Password = "warn", "Password needed — enter it to open this store", "needed"
 	default:
-		info.Status, info.Result = "error", "Wrong password"
+		info.Status, info.Result, info.Password = "error", "Wrong password", "wrong"
 	}
 	return nil, info
 }
@@ -108,7 +111,8 @@ func decodeStore(data []byte, pw string) (*store, error) {
 	}
 	firstErr := err
 
-	if certs, err := pkcs12.DecodeTrustStore(data, pw); err == nil {
+	certs, trustErr := pkcs12.DecodeTrustStore(data, pw)
+	if trustErr == nil {
 		return &store{trusted: certs}, nil
 	}
 
@@ -117,6 +121,9 @@ func decodeStore(data []byte, pw string) (*store, error) {
 	// SEC 1, which parsePrivateKey reads either way.
 	blocks, err := pkcs12.ToPEM(data, pw) // deprecated, but the only reader for these
 	if err != nil {
+		if strings.Contains(trustErr.Error(), "not marked as trusted") {
+			return nil, errNoTrustMarker
+		}
 		return nil, firstErr
 	}
 	st := &store{}
@@ -138,6 +145,11 @@ func decodeStore(data []byte, pw string) (*store, error) {
 	}
 	return st, nil
 }
+
+// errNoTrustMarker: certificates only, none marked as trusted, in one bag
+// list, which neither go-pkcs12 reader takes (openssl pkcs12 -nokeys
+// without -jdktrust makes these).
+var errNoTrustMarker = errors.New("a truststore whose certificates lack Java's trust marker (made by openssl pkcs12 -nokeys without -jdktrust); Java does not trust them either, and dvool cannot read it")
 
 func isPasswordErr(err error) bool {
 	return errors.Is(err, pkcs12.ErrIncorrectPassword) || errors.Is(err, pkcs12.ErrDecryption)

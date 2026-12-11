@@ -23,6 +23,7 @@ import (
 
 	"github.com/leegorek/dvool/internal/help"
 	"github.com/leegorek/dvool/tools/cerxplorer"
+	"github.com/leegorek/dvool/tools/secreator"
 	"github.com/leegorek/dvool/tools/sslxplorer"
 )
 
@@ -65,6 +66,15 @@ var tools = []Tool{
 		Register:    sslxplorer.Register,
 		Readme:      sslxplorer.Readme,
 		Run:         sslxplorer.Run,
+	},
+	{
+		Name:        "secreator",
+		Slug:        "secreator",
+		Description: "Build a Kubernetes Secret (Opaque or TLS) as YAML and seal it like kubeseal, all on this machine.",
+		Icon:        "lock",
+		Register:    secreator.Register,
+		Readme:      secreator.Readme,
+		Run:         secreator.Run,
 	},
 }
 

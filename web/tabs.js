@@ -1,6 +1,6 @@
 "use strict";
 
-// Shared tab bar (cerxplorer, sslxplorer). Each tab is a clone of the page's
+// Shared tab bar (cerxplorer, sslxplorer, secreator). Each tab is a clone of the page's
 // <template> with its own fields and results. A tab starts as tabN (N counts
 // up, never reused); the page may name it after what it shows (autoName),
 // with " (2)", " (3)" … when another tab already has that name. A name set by

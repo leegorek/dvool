@@ -162,14 +162,16 @@ class Browser:
         if not self.js(f"(() => {{ const e = ({FIND})({json.dumps(sel)}); if (e) e.focus(); return !!e; }})()"):
             raise AssertionError(f"no visible element {sel}")
 
-    def upload(self, sel, path):
-        """Pick a file in the file input matching sel (it may be hidden), as
-        the file dialog would: the page gets its change event."""
+    def upload(self, sel, paths):
+        """Pick files (one path or a list) in the file input matching sel (it
+        may be hidden), as the file dialog would: the page gets its change
+        event."""
         r = self.cdp("Runtime.evaluate", expression=f"document.querySelector({json.dumps(sel)})")
         obj = r.get("result", {}).get("objectId")
         if not obj:
             raise AssertionError(f"no element {sel}")
-        self.cdp("DOM.setFileInputFiles", files=[os.path.abspath(path)], objectId=obj)
+        paths = paths if isinstance(paths, list) else [paths]
+        self.cdp("DOM.setFileInputFiles", files=[os.path.abspath(p) for p in paths], objectId=obj)
 
     def type(self, text):
         """Type text into the focused element, as one paste."""

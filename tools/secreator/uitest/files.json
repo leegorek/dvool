@@ -1,0 +1,15 @@
+{"page": "/secreator/", "note": "needs demo/secreator/gen.sh", "steps": [
+  {"type": "files", "into": ".name"},
+  {"upload": "demo/secreator/local/blob.bin", "into": ".row .file"},
+  {"expect": ".row .key", "value": "blob.bin", "note": "the key defaults to the file name"},
+  {"expect": ".row .value", "value": "binary file blob.bin, 11 bytes"},
+  {"click": ".add"},
+  {"upload": "demo/secreator/local/password.txt", "into": ".row:nth-child(2) .file"},
+  {"expect": ".row:nth-child(2) .value", "value": "correct-horse-battery-staple", "note": "text files: their text"},
+  {"click": ".create"},
+  {"expect": ".yaml", "contains": "blob.bin: AAECA2JpbmFyef8="},
+  {"expect": ".yaml", "contains": "password.txt: Y29ycmVjdC1ob3JzZS1iYXR0ZXJ5LXN0YXBsZQ=="},
+  {"upload": "demo/secreator/local/password.txt", "into": ".row .file", "note": "another file replaces the binary one"},
+  {"expect": ".row .value", "value": "correct-horse-battery-staple"},
+  {"expect": ".row .key", "value": "blob.bin", "note": "a key already typed stays"}
+]}

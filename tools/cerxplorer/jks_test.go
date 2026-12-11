@@ -149,6 +149,16 @@ func TestOpenJKS(t *testing.T) {
 			if st != nil && len(st.keys) != tt.wantKeys {
 				t.Errorf("got %d keys, want %d", len(st.keys), tt.wantKeys)
 			}
+			wantPw := ""
+			switch {
+			case strings.HasPrefix(tt.wantResult, "Wrong password"):
+				wantPw = "wrong"
+			case tt.wantStatus == "warn":
+				wantPw = "needed"
+			}
+			if info.Password != wantPw {
+				t.Errorf("Password %q, want %q", info.Password, wantPw)
+			}
 		})
 	}
 

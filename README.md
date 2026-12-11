@@ -5,7 +5,7 @@
 <h1 align="center">dvool — devops tools</h1>
 
 <p align="center">
-  Certificates, keystores and TLS endpoints, explained — locally, in your browser or terminal.
+  Certificates, keystores, TLS endpoints and Kubernetes Secrets — locally, in your browser or terminal.
 </p>
 
 <p align="center">
@@ -79,6 +79,27 @@ Type `host:port` (443 by default) and see what the server presents, like
 
 Full description: [tools/sslxplorer/README.md](tools/sslxplorer/README.md).
 
+### secreator — Kubernetes Secret creator
+
+Fill in keys and values (or open files) and get the Secret as YAML, sealed
+like `kubeseal` if you give the controller's certificate.
+
+![secreator sealing an Opaque Secret: two keys, the controller certificate, the SealedSecret and the Secret with Save and Copy](docs/secreator.png)
+
+- **Makes** Opaque and TLS Secrets (`tls.crt`, `tls.key`, `ca.crt`), keys
+  sorted and values base64-encoded, as `kubectl` writes them; a TLS Secret
+  can come from one PEM bundle, keystore (`.p12`, `.jks`) or Secret
+- **Seals** them into a SealedSecret the sealed-secrets controller unseals,
+  with scope strict, namespace-wide or cluster-wide; dvool never contacts
+  the cluster: you give it the certificate from `kubeseal --fetch-cert`
+- **Checks** that a TLS key matches its certificate, the names Kubernetes
+  allows, and the 1 MiB limit
+- **Saves** `<name>.yml` and `sealed-<name>.yml`
+- on the command line, values come from files or environment variables,
+  never from the command line itself
+
+Full description: [tools/secreator/README.md](tools/secreator/README.md).
+
 ## Install
 
 Packages and binaries are on the
@@ -122,6 +143,7 @@ CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.jks
 dvool help cerxplorer      # or: dvool cerxplorer -h
 dvool sslxplorer -check example.com
 dvool sslxplorer -pem internal.example.com:8443 | dvool cerxplorer
+dvool secreator -name db -namespace prod -from-env-file db.env -seal cert.pem > sealed-db.yml
 dvool sslxplorer mail.example.com:587 -versions
 ```
 
@@ -140,6 +162,11 @@ misordered, mismatched — to `demo/cerxplorer/local/`. Its
 expired certificate, a wrong name, mutual TLS and STARTTLS (SMTP,
 PostgreSQL); see its
 [README](demo/sslxplorer/README.md).
+
+`demo/secreator/gen.sh` writes values, a TLS pair (and a key that does not
+fit), and a stand-in controller certificate with its key, so demo
+SealedSecrets can be unsealed again; see its
+[README](demo/secreator/README.md).
 
 ## Portable binaries
 

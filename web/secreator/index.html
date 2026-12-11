@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>secreator — dvool</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/certview.css">
+<link rel="stylesheet" href="/tabs.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside id="sidebar" class="sidebar"></aside>
+
+  <main>
+    <h1>secreator</h1>
+    <p class="sub">Build a Kubernetes Secret (Opaque or TLS) as YAML and seal it like kubeseal, all on this machine.</p>
+
+    <div class="tabs" id="tabs" role="tablist" aria-label="Secrets">
+      <button class="tab-add ghost small" id="tab-add" type="button" title="New tab" aria-label="New tab">+</button>
+    </div>
+    <div id="panels"></div>
+
+    <!-- One tab's form and results; app.js clones it for every tab. -->
+    <template id="tab-template">
+      <div class="panel" role="tabpanel">
+        <form class="pane" autocomplete="off">
+          <div class="fields">
+            <div class="field name-field">
+              <label data-for="name">Name</label>
+              <input class="mono name" spellcheck="false" placeholder="my-secret">
+            </div>
+            <div class="field ns-field">
+              <label data-for="namespace">Namespace</label>
+              <input class="mono namespace" spellcheck="false" placeholder="sealing: default">
+            </div>
+            <div class="field type-field">
+              <label data-for="type">Type</label>
+              <select class="type">
+                <option value="Opaque">Opaque</option>
+                <option value="kubernetes.io/tls">TLS (kubernetes.io/tls)</option>
+              </select>
+            </div>
+          </div>
+
+          <h2 class="data-title">Data</h2>
+          <p class="hint">Type a value or open a file; values never leave this machine and are not stored. See Help for details.</p>
+          <details class="bundle" hidden>
+            <summary>Fill from files or paste</summary>
+            <p class="hint">A PEM bundle, keystore and truststore (.p12 / .jks, or their base64, one after the other) or a Secret: split into tls.crt, tls.key and ca.crt.</p>
+            <textarea class="bundle-input" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;… certificates and the private key, in any order …"></textarea>
+            <ul class="bundle-files paste-passwords" hidden></ul>
+            <ul class="bundle-files opened-files" hidden></ul>
+            <div class="actions">
+              <button class="primary small fill" type="button">Fill</button>
+              <button class="ghost small open-bundle" type="button">Open files…</button>
+              <input class="bundle-file" type="file" multiple hidden>
+              <span class="note bundle-status"></span>
+            </div>
+          </details>
+          <div class="rows"></div>
+          <button class="ghost small add" type="button">+ Add key</button>
+
+          <details class="seal">
+            <summary>Seal like kubeseal</summary>
+            <p class="hint">The sealed-secrets controller's certificate (<code>kubeseal --fetch-cert</code>; PEM, base64 or DER). Sealing happens here; dvool does not contact the cluster.</p>
+            <textarea class="cert" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----&#10;the controller's public certificate&#10;-----END CERTIFICATE-----"></textarea>
+            <div class="actions">
+              <button class="ghost small open-cert" type="button">Open file…</button>
+              <input class="cert-file" type="file" hidden>
+              <label class="scope" data-for="scope-select">Scope</label>
+              <select class="scope-select">
+                <option value="strict">strict (this name and namespace)</option>
+                <option value="namespace-wide">namespace-wide</option>
+                <option value="cluster-wide">cluster-wide</option>
+              </select>
+            </div>
+          </details>
+
+          <div class="actions">
+            <button class="primary create" type="submit">Create</button>
+            <button class="ghost clear" type="button">Clear</button>
+            <span class="note">Ctrl+Enter to create</span>
+          </div>
+        </form>
+
+        <div class="error-box" hidden></div>
+        <section class="results"></section>
+      </div>
+    </template>
+
+    <!-- One opened file or pasted part in Fill, with its password. -->
+    <template id="bundle-file-template">
+      <li><span class="file-name"></span><input type="password" class="file-password" autocomplete="off" spellcheck="false" placeholder="password; empty: the first given" hidden><button class="ghost small remove" type="button" title="Remove this file" aria-label="Remove this file"></button></li>
+    </template>
+
+    <!-- One data row; app.js clones it. -->
+    <template id="row-template">
+      <div class="row">
+        <input class="key mono" spellcheck="false" placeholder="key" aria-label="Key">
+        <textarea class="value" spellcheck="false" placeholder="value" aria-label="Value" rows="2"></textarea>
+        <div class="row-actions">
+          <button class="ghost small open" type="button">Open file…</button>
+          <input type="file" class="file" hidden>
+          <button class="ghost small remove" type="button" title="Remove this key" aria-label="Remove this key"></button>
+        </div>
+      </div>
+    </template>
+
+  </main>
+</div>
+
+<script src="/icons.js"></script>
+<script src="/nav.js"></script>
+<script src="/help.js"></script>
+<script src="/certview.js"></script>
+<script src="/tabs.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

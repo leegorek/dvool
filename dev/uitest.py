@@ -24,7 +24,8 @@ to the repository root):
   {"type": TEXT}                 type into the focused element
   {"type": TEXT, "into": SEL}    click SEL, empty it, type
   {"file": PATH, "into": SEL}    the same with a file's text (binary: base64)
-  {"upload": PATH, "into": SEL}  pick PATH in the file input SEL (may be
+  {"upload": PATH, "into": SEL}  pick PATH (or a list of paths, for a
+                                 multiple input) in the file input SEL (may be
                                  hidden), as the file dialog would
   {"key": NAME, "mods": [...]}   key press on the focused element; NAME
                                  from dev/cdp.py KEYS, mods ctrl/shift/alt/meta
@@ -98,7 +99,8 @@ def step(b, s, name, shots):
             b.js(f"(() => {{ const e = ({FIND})({json.dumps(s['into'])}); e.value = ''; }})()")
         b.type(s["type"] if "type" in s else file_text(os.path.join(ROOT, s["file"])))
     elif "upload" in s:
-        b.upload(s["into"], os.path.join(ROOT, s["upload"]))
+        up = s["upload"] if isinstance(s["upload"], list) else [s["upload"]]
+        b.upload(s["into"], [os.path.join(ROOT, p) for p in up])
     elif "key" in s:
         b.key(s["key"], s.get("mods", []))
     elif "expect" in s:

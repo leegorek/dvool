@@ -36,7 +36,7 @@ web/index.html       home page listing tools; web/nav.js builds the sidebar
 web/icons.js         shared icon set (24×24, stroke, currentColor)
 web/help.js          Help button + panel on a tool page, from GET /api/<name>/help
 web/certview.js/.css certificate rendering shared by tools that show certificates (chain table, cards, badges, el)
-web/tabs.js/.css     shared tab bar (`makeTabs`: tabN names, autoName, rename, close; one <template> clone per tab), used by cerxplorer and sslxplorer
+web/tabs.js/.css     shared tab bar (`makeTabs`: tabN names, autoName, rename, close; one <template> clone per tab), used by cerxplorer, sslxplorer and secreator
 web/favicon.svg      browser tab icon (double o)
 web/<name>/          tool's UI (html/js/css)
 demo/<name>/         gen.sh + README for demo data; generated files go to demo/<name>/local/ (git-ignored); optional serve.sh runs demo endpoints (dev/uicheck.sh starts it)
@@ -65,6 +65,7 @@ API routes           /api/<name>/...
 Single source of truth for the tool list is the registry in `main.go`; details live in each `tools/<name>/README.md`.
 - cerxplorer - X.509 certificate chain explorer; state and rules in `tools/cerxplorer/AGENTS.md`
 - sslxplorer - TLS endpoint explorer (host:port, STARTTLS → protocol, cipher, chain, trust and name checks); state and rules in `tools/sslxplorer/AGENTS.md`
+- secreator - Kubernetes Secret creator; state and rules in `tools/secreator/AGENTS.md`
 
 ## Current State (dvool shell)
 - Go server on `127.0.0.1:8088`, UI embedded, one static binary (`make build` / `make cross`)

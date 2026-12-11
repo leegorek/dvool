@@ -1,4 +1,4 @@
-/* Shared tab bar (/tabs.js), used by cerxplorer and sslxplorer. */
+/* Shared tab bar (/tabs.js), used by cerxplorer, sslxplorer and secreator. */
 
 /* One row of tabs above the input; it scrolls sideways when there are
    more than fit, so the page itself never does. */

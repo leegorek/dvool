@@ -22,9 +22,9 @@ User-facing description: `README.md`. Backlog: `TODO.md`. Demo data: `demo/cerxp
 ### Keystores (`pkcs12.go` with `go-pkcs12`, `jks.go`)
 - a file on its own (binary or one base64 blob; `storeKind`; store name `PKCS#12` / `JKS`, no `source`) or Secret entries; both go through `collected.addStore` → `openStoreUntil`
 - one password for all (`Request.Password`; CLI env `CERXPLORER_PASSWORD`; UI password box only while `stores` is non-empty, cleared when it hides); PKCS#12 tries it as given, then empty
-- PKCS#12 read as keystore (`DecodeChain`), truststore (`DecodeTrustStore`) or any bags (`ToPEM`)
+- PKCS#12 read as keystore (`DecodeChain`), truststore (`DecodeTrustStore`) or any bags (`ToPEM`); certificates only without Java's trust marker in one bag list (openssl `-nokeys` without `-jdktrust`) fit none of them: `errNoTrustMarker` says so
 - JKS: own stdlib reader (SHA-1 digest, Sun KeyProtector); certs readable without password, keys and integrity need it; a wrong password still lists the certs, store red; a key entry without certificates is refused; JCEKS rejected
-- `Result.Stores`: name, status (ok / warn = password needed / error = wrong password or unreadable), result; not a keystore at all → "not a PKCS#12 or JKS file, or it is damaged"
+- `Result.Stores`: name, status (ok / warn = password needed / error = wrong password or unreadable), result, `password` ("needed" / "wrong" when the password kept it or its keys closed; used by secreator); not a keystore at all → "not a PKCS#12 or JKS file, or it is damaged"
 
 ### Work limits
 - `checkIterations` refuses a PKCS#12 whose readable parts ask for more than `maxPBEIterations` (1 000 000), MAC and PBE / PBKDF2 / PBES2 / PBMAC1 params

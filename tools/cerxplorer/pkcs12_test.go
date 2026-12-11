@@ -73,6 +73,10 @@ func TestOpenStore(t *testing.T) {
 			if info.Status != tt.wantStatus || !strings.HasPrefix(info.Result, tt.wantResult) {
 				t.Errorf("got %+v, want %q, %q", info, tt.wantStatus, tt.wantResult)
 			}
+			wantPw := map[string]string{"Password needed": "needed", "Wrong password": "wrong"}[tt.wantResult]
+			if info.Password != wantPw {
+				t.Errorf("Password %q, want %q", info.Password, wantPw)
+			}
 		})
 	}
 }
