@@ -85,7 +85,8 @@ Flags may come in any order. Exit codes: 0 ok, 1 the Secret cannot be made
 - **Create** shows the checks and the YAML; **Copy** or **Save** each
   manifest: `<name>.yml`, `sealed-<name>.yml`; Save opens the browser's
   save dialog, so you pick the folder (a plain download where the browser
-  has no such dialog, e.g. Firefox)
+  has no such dialog, e.g. Firefox: there, "Always ask you where to save
+  files" in its settings asks for the folder)
 - nothing is kept: a reload starts empty
 
 ## API
