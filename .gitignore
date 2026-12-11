@@ -23,3 +23,6 @@
 
 # Python bytecode (dev/ scripts import dev/cdp.py)
 __pycache__/
+
+# headless Chromium profiles of dev/cdp.py (normally removed; one can stay after an interrupted run)
+/dev/cdp-*/
