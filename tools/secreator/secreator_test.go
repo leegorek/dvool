@@ -402,7 +402,7 @@ func TestSplit(t *testing.T) {
 	if f := Split(ins("pw", ts)); !strings.Contains(f.Error, "no private key") {
 		t.Errorf("truststore only: %q", f.Error)
 	}
-	if f := Split(ins("wrong", ks, ts)); f.Error == "" || strings.Contains(f.Error, "wrong") {
+	if f := Split(ins("s3cret-pw", ks, ts)); !strings.Contains(f.Error, "wrong password") || strings.Contains(f.Error, "s3cret") {
 		t.Errorf("wrong password: %q", f.Error)
 	}
 
@@ -435,7 +435,7 @@ func TestSplit(t *testing.T) {
 		t.Errorf("keystore's CA alone: %+v", f)
 	}
 	// Which inputs need a password: missing or wrong, each listed.
-	if f := Split([]Input{{Data: []byte(pemOf(caDER))}, {Data: ks, Name: "keystore.p12"}, {Data: ts}}); !strings.Contains(f.Error, "keystore.p12: Password needed") || fmt.Sprint(f.NeedPassword) != "[2 3]" {
+	if f := Split([]Input{{Data: []byte(pemOf(caDER))}, {Data: ks, Name: "keystore.p12"}, {Data: ts}}); !strings.Contains(f.Error, "keystore.p12: password needed") || fmt.Sprint(f.NeedPassword) != "[2 3]" {
 		t.Errorf("need password: %q %v", f.Error, f.NeedPassword)
 	}
 	if f := Split([]Input{{Data: ks, Password: "nope"}}); fmt.Sprint(f.NeedPassword) != "[1]" {
@@ -760,5 +760,60 @@ func TestLimits(t *testing.T) {
 	ca := base64.StdEncoding.EncodeToString([]byte(selfSigned(t, "ca", ecKey(t), inAYear)))
 	if f := Split([]Input{{Data: []byte(ca + "\n\nREVG")}}); !strings.Contains(f.Error, "gave up after") {
 		t.Errorf("budget: %q", f.Error)
+	}
+}
+
+func TestCLIMessages(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	key := ecKey(t)
+
+	// A -bundle file read but useless: exit 1; its name is cleaned.
+	bad := write("a\x1b[2Jb.pem", keyPEM(t, key))
+	code, _, errOut := run("", "-name", "web", "-bundle", bad)
+	if code != 1 || strings.Contains(errOut, "\x1b") || !strings.Contains(errOut, "no certificates found") {
+		t.Errorf("-bundle key only: %d %q", code, errOut)
+	}
+	// A missing file stays a read error: exit 2.
+	if code, _, _ := run("", "-name", "web", "-bundle", filepath.Join(dir, "nope.pem")); code != 2 {
+		t.Errorf("-bundle missing file: %d", code)
+	}
+
+	// Env files: a byte order mark is dropped; a blank before = refused.
+	if code, out, errOut := run("", "-name", "app", "-from-env-file", write("bom.env", "\xef\xbb\xbfA=1\n")); code != 0 || !strings.Contains(out, "  A: MQ==") {
+		t.Errorf("BOM: %d %q\n%s", code, errOut, out)
+	}
+	if code, _, errOut := run("", "-name", "app", "-from-env-file", write("sp.env", "B = 2\n")); code != 2 || !strings.Contains(errOut, "line 1: blank before =") {
+		t.Errorf("blank before =: %d %q", code, errOut)
+	}
+}
+
+func TestSplitPaste(t *testing.T) {
+	long := func(c string, n int) string { return strings.Repeat(c, n) }
+	wrapped := long("A", 76) + "\n" + long("B", 76) + "\n" + long("C", 20) + "=="
+	for name, tt := range map[string]struct {
+		in   string
+		want int
+	}{
+		"one line":                    {long("A", 1400), 1},
+		"one wrapped":                 {wrapped, 1},
+		"wrapped, CRLF":               {strings.ReplaceAll(wrapped, "\n", "\r\n"), 1},
+		"two lines, consecutive":      {long("A", 1400) + "\n" + long("B", 900) + "=", 2},
+		"two padded lines":            {long("A", 50) + "=\n" + long("B", 50) + "==", 2},
+		"two wrapped, consecutive":    {wrapped + "\n" + wrapped, 2},
+		"two, empty line between":     {long("A", 76) + "\n\n" + long("B", 76), 2},
+		"wrapped, short last, no pad": {long("A", 64) + "\n" + long("B", 64) + "\n" + long("C", 10) + "\n" + long("D", 64), 2},
+		"PEM stays whole":             {"-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n", 1},
+		"Secret stays whole":          {"data:\n  a: QQ==\n  b: Qg==\n", 1},
+	} {
+		if got := splitPaste([]byte(tt.in)); len(got) != tt.want {
+			t.Errorf("%s: %d parts, want %d", name, len(got), tt.want)
+		}
 	}
 }

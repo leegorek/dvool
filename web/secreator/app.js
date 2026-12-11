@@ -69,7 +69,12 @@ certFile.addEventListener("change", async () => {
   const file = certFile.files[0];
   certFile.value = "";
   if (!file) return;
-  const bytes = new Uint8Array(await file.slice(0, MAX_FILE).arrayBuffer());
+  if (file.size > MAX_FILE) {
+    showError(`${file.name} is larger than 1 MiB: not a sealing certificate.`);
+    return;
+  }
+  showError("");
+  const bytes = new Uint8Array(await file.arrayBuffer());
   const text = decodeText(bytes);
   cert.value = text === null ? toBase64(bytes) : text;
 });
@@ -101,10 +106,15 @@ bundleFile.addEventListener("change", async () => {
   const files = [...bundleFile.files];
   bundleFile.value = "";
   if (!files.length) return;
+  const big = files.find((f) => f.size > MAX_FILE);
+  if (big) {
+    showError(`Fill: ${big.name} is larger than 1 MiB, too large for a Secret.`);
+    return;
+  }
   setBundleFiles([]);
   clearFilled();
   for (const file of files) {
-    const bytes = new Uint8Array(await file.slice(0, MAX_FILE).arrayBuffer());
+    const bytes = new Uint8Array(await file.arrayBuffer());
     const text = decodeText(bytes);
     const f = text === null ? { input: toBase64(bytes), binary: true } : { input: text };
     const node = bundleFileTemplate.content.firstElementChild.cloneNode(true);
@@ -146,11 +156,30 @@ function setBundleFiles(files) {
   setPasteBoxes(0);
 }
 
-// pasteParts splits a paste as the server does: base64 blobs separated by
-// an empty line; PEM or a Secret (YAML, JSON) stays whole.
+// pasteParts splits a paste as the server does (splitPaste, keep them
+// alike): base64 blobs, each ending at an empty line or after a line that
+// cannot be inside a wrapped blob (= padding, shorter than the blob's first
+// line, or over 100 characters); PEM or a Secret (YAML, JSON) stays whole.
 function pasteParts(text) {
   if (text.includes("-----BEGIN") || /[:{]/.test(text)) return [text];
-  const parts = text.split(/\r?\n[ \t]*\r?\n/).map((p) => p.trim()).filter((p) => p);
+  const parts = [];
+  let cur = [];
+  let width = 0;
+  const close = () => {
+    if (cur.length) parts.push(cur.join("\n"));
+    cur = [];
+  };
+  for (let line of text.split("\n")) {
+    line = line.trim();
+    if (!line) {
+      close();
+      continue;
+    }
+    if (!cur.length) width = line.length;
+    cur.push(line);
+    if (line.length > 100 || line.endsWith("=") || line.length !== width) close();
+  }
+  close();
   return parts.length ? parts : [text];
 }
 

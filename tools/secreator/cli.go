@@ -49,7 +49,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("secreator", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	name := fs.String("name", "", "the Secret's name (required)")
-	namespace := fs.String("namespace", "", "the Secret's namespace (needed for sealing, unless -scope cluster-wide)")
+	namespace := fs.String("namespace", "", "the Secret's namespace (sealing without one uses default, with a warning)")
 	var files, envFiles, envs list
 	fs.Var(&files, "from-file", "add a file as a key: key=path, or path (key = file name); path - reads stdin (repeatable)")
 	fs.Var(&envFiles, "from-env-file", "add each KEY=value line of a file as a key; # comments and blank lines skipped (repeatable)")
@@ -59,7 +59,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	ca := fs.String("ca", "", "TLS Secret: CA certificates file (PEM) as ca.crt (optional)")
 	var bundles list
 	fs.Var(&bundles, "bundle", "TLS Secret from files: PEM bundle, keystore (.p12, .jks), truststore or Secret, split into tls.crt, tls.key, ca.crt (repeatable); passwords in $"+passwordEnv+", or $"+passwordEnv+"_1, _2, … per file")
-	seal := fs.String("seal", "", "seal with this sealed-secrets controller certificate (PEM, from kubeseal --fetch-cert); prints the SealedSecret")
+	seal := fs.String("seal", "", "seal with this sealed-secrets controller certificate (PEM from kubeseal --fetch-cert, base64 or DER); prints the SealedSecret")
 	scope := fs.String("scope", ScopeStrict, "sealing scope: "+strings.Join(Scopes, ", "))
 	out := fs.String("out", "", "save <name>.yaml (and sealed-<name>.yaml with -seal) into this folder instead of printing; existing files are not overwritten")
 	asJSON := fs.Bool("json", false, "print the full result as JSON (same as the API)")
@@ -131,7 +131,11 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		req.SealCert, _ = asText(data) // a DER file goes in as base64
 	}
 	if in.err != nil {
-		fmt.Fprintln(stderr, "secreator:", in.err)
+		fmt.Fprintln(stderr, "secreator:", cerxplorer.Clean(in.err.Error()))
+		var ce contentError
+		if errors.As(in.err, &ce) {
+			return 1 // the files were read, the Secret cannot be made from them
+		}
 		return 2
 	}
 
@@ -140,7 +144,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		if err := enc.Encode(res); err != nil {
-			fmt.Fprintln(stderr, "secreator:", err)
+			fmt.Fprintln(stderr, "secreator:", cerxplorer.Clean(err.Error()))
 			return 2
 		}
 		if res.Error != "" {
@@ -163,7 +167,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stdout, "saved", f)
 		}
 		if err != nil {
-			fmt.Fprintln(stderr, "secreator:", err)
+			fmt.Fprintln(stderr, "secreator:", cerxplorer.Clean(err.Error()))
 			return 2
 		}
 		return 0
@@ -177,6 +181,10 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 }
 
 // inputs reads the values for the command line; the first error stays.
+// contentError is an input that was read but cannot make the Secret
+// (exit 1, as a failed Process), unlike a read or usage error (exit 2).
+type contentError struct{ error }
+
 type inputs struct {
 	stdin     io.Reader
 	stdinUsed bool
@@ -236,7 +244,7 @@ func (in *inputs) bundle(req *Request, paths []string) {
 		if len(f.NeedPassword) > 0 {
 			hint = fmt.Sprintf(" (set %s, or %s_n for the n-th -bundle file)", passwordEnv, passwordEnv)
 		}
-		in.err = fmt.Errorf("-bundle: %s%s", f.Error, hint)
+		in.err = contentError{fmt.Errorf("-bundle: %s%s", f.Error, hint)}
 		return
 	}
 	req.Data = append(req.Data, Entry{Key: "tls.crt", Value: f.TLSCrt}, Entry{Key: "tls.key", Value: f.TLSKey})
@@ -246,8 +254,8 @@ func (in *inputs) bundle(req *Request, paths []string) {
 }
 
 // envFile adds each KEY=value line of a file (as kubectl's --from-env-file:
-// leading blanks dropped, # comments and blank lines skipped, the value
-// kept as written).
+// a byte order mark and leading blanks dropped, # comments and blank lines
+// skipped, a blank before = refused, the value kept as written).
 func (in *inputs) envFile(req *Request, path string) {
 	if in.err != nil {
 		return
@@ -257,7 +265,8 @@ func (in *inputs) envFile(req *Request, path string) {
 		in.err = err
 		return
 	}
-	for i, line := range strings.Split(string(data), "\n") {
+	text := strings.TrimPrefix(string(data), "\ufeff") // saved with a byte order mark
+	for i, line := range strings.Split(text, "\n") {
 		line = strings.TrimRight(strings.TrimLeft(line, " \t"), "\r")
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
@@ -265,6 +274,10 @@ func (in *inputs) envFile(req *Request, path string) {
 		k, v, ok := strings.Cut(line, "=")
 		if !ok {
 			in.err = fmt.Errorf("%s line %d: not KEY=value", path, i+1)
+			return
+		}
+		if k != strings.TrimRight(k, " \t") {
+			in.err = fmt.Errorf("%s line %d: blank before =; write KEY=value (kubectl refuses it too)", path, i+1)
 			return
 		}
 		req.Data = append(req.Data, Entry{Key: k, Value: v})

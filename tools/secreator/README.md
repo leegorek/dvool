@@ -51,7 +51,7 @@ read -rs PW; printf %s "$PW" | dvool secreator -name db -from-file password=-
 - `-name name` (required) and `-namespace ns`
 - `-from-file key=path` adds a file's bytes; `-from-file path` uses the file
   name as key; `path` `-` reads stdin (once); repeatable
-- `-from-env-file path` adds each `KEY=value` line (the env-file format
+- `-from-env-file path` adds each `KEY=value` line (no blank before `=`; the env-file format
   of kubectl); repeatable
 - `-from-env key=VAR` adds the value of the environment variable `VAR`;
   repeatable
@@ -77,7 +77,7 @@ Flags may come in any order. Exit codes: 0 ok, 1 the Secret cannot be made
   or **Open file…** next to it; **+ Add key** for more
 - **TLS** gives the rows `tls.crt`, `tls.key` and `ca.crt`; **Fill from
   files or paste** splits a bundle, a keystore and truststore (open both at
-  once, or paste their base64 with an empty line between) or a Secret into
+  once, or paste their base64, one after the other) or a Secret into
   them; a password box shows for each file or pasted part that needs one
   (empty: the first password given)
 - **Seal like kubeseal**: paste or open the controller's certificate and
@@ -113,7 +113,12 @@ has its own password; one without takes the first password given, so one
 password opens a keystore and truststore that share it. A password is
 asked for only when the key cannot be had without it: a Secret with
 `tls.key` beside its `keystore.p12` needs none. A pasted
-text without PEM or YAML is read as base64 blobs separated by empty lines.
+text without PEM or YAML is read as base64 blobs, one after the other: a
+blob ends at an empty line, or after a line with `=` padding, shorter than
+the blob's first line, or over 100 characters (no tool wraps that wide). A
+wrapped blob whose last line is full and unpadded runs on into the next:
+put an empty line after it. On the command line all parts of one `-bundle`
+file share its password.
 A truststore made with `openssl pkcs12 -nokeys` but without `-jdktrust`
 has no Java trust marker and cannot be read (Java does not trust it
 either).

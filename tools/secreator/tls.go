@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"encoding/pem"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -111,6 +110,7 @@ type piece struct {
 	password string
 	input    int // 1-based input it came from
 	label    string
+	named    bool // the label is a file name: always worth saying
 }
 
 // Split takes the files or pastes that hold a TLS setup (PEM files or a
@@ -172,7 +172,7 @@ func Split(inputs []Input) SplitResult {
 				pemAt = len(pieces)
 				d = append([]byte(nil), d...)
 			}
-			pieces = append(pieces, piece{data: d, password: in.Password, input: i + 1, label: l})
+			pieces = append(pieces, piece{data: d, password: in.Password, input: i + 1, label: l, named: in.Name != ""})
 		}
 	}
 
@@ -196,7 +196,7 @@ func Split(inputs []Input) SplitResult {
 			return SplitResult{Files: cerxplorer.Files{Error: fmt.Sprintf("gave up after %s: the keystores take too long to open; give fewer at once", splitBudget)}}
 		}
 		where := ""
-		if len(pieces) > 1 {
+		if len(pieces) > 1 || p.named {
 			where = p.label + ": "
 		}
 		in, binary := asText(p.data)
@@ -209,7 +209,7 @@ func Split(inputs []Input) SplitResult {
 		locked := ""
 		for _, st := range res.Stores {
 			if st.Password != "" && f.Error != "" {
-				locked = st.Result
+				locked = map[string]string{"needed": "password needed", "wrong": "wrong password"}[st.Password]
 				break
 			}
 		}
@@ -298,26 +298,52 @@ func pemBlocks(text string) []string {
 	}
 }
 
-// splitPaste splits a text of base64 blobs separated by empty lines; PEM,
-// a Secret (YAML or JSON) or binary data stays whole.
+// splitPaste splits a text of base64 blobs (what is copied from a server)
+// into one part per blob; PEM, a Secret (YAML or JSON) or binary data stays
+// whole. A blob ends at an empty line, or after a line that cannot be in
+// the middle of a wrapped blob: one with = padding, one shorter than the
+// blob's first line, or one over maxWrap characters (no tool wraps base64
+// that wide), so blobs on consecutive lines split too. A wrapped blob whose
+// last line is full, with no padding, runs on into the next: put an empty
+// line between such blobs.
 func splitPaste(data []byte) [][]byte {
 	s := string(data)
 	if !utf8.Valid(data) || strings.Contains(s, "-----BEGIN") || strings.ContainsAny(s, ":{") {
 		return [][]byte{data}
 	}
 	var out [][]byte
-	for _, part := range blankLines.Split(s, -1) {
-		if part = strings.TrimSpace(part); part != "" {
-			out = append(out, []byte(part))
+	var cur []string
+	closeBlob := func() {
+		if len(cur) > 0 {
+			out = append(out, []byte(strings.Join(cur, "\n")))
+			cur = nil
 		}
 	}
+	width := 0
+	for _, line := range strings.Split(s, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			closeBlob()
+			continue
+		}
+		if len(cur) == 0 {
+			width = len(line)
+		}
+		cur = append(cur, line)
+		if len(line) > maxWrap || strings.HasSuffix(line, "=") || len(line) != width {
+			closeBlob()
+		}
+	}
+	closeBlob()
 	if len(out) == 0 {
 		return [][]byte{data}
 	}
 	return out
 }
 
-var blankLines = regexp.MustCompile(`\r?\n[ \t]*\r?\n`)
+// maxWrap is wider than any base64 wrapping (64 for PEM, 76 for MIME and
+// base64): a longer line is a blob on its own.
+const maxWrap = 100
 
 // asText returns a file's content as cerxplorer reads it: text as it is,
 // binary (not UTF-8, or with a NUL byte) as base64, with binary = true.
