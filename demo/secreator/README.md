@@ -35,6 +35,6 @@ SECREATOR_PASSWORD=demo SECREATOR_PASSWORD_2=trust dvool secreator -name web-tls
 With kubeseal, check that a SealedSecret unseals (no cluster needed):
 
 ```
-dvool secreator -name db -namespace demo -from-env-file db.env -seal sealing.crt > sealed-db.yaml
-kubeseal --recovery-unseal --recovery-private-key sealing.key < sealed-db.yaml
+dvool secreator -name db -namespace demo -from-env-file db.env -seal sealing.crt > sealed-db.yml
+kubeseal --recovery-unseal --recovery-private-key sealing.key < sealed-db.yml
 ```

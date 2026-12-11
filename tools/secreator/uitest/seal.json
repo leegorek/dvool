@@ -12,7 +12,7 @@
   {"click": "#create"},
   {"expect": "#error", "count": 0},
   {"expect": ".checks", "contains": "CN=sealed-secret, RSA 4096 bits"},
-  {"expect": ".manifest .save", "texts": ["Save sealed-db.yaml", "Save db.yaml"], "note": "SealedSecret first"},
+  {"expect": ".manifest .save", "texts": ["Save sealed-db.yml…", "Save db.yml…"], "note": "SealedSecret first"},
   {"expect": ".manifest .yaml", "contains": "kind: SealedSecret"},
   {"screenshot": "sealed"},
   {"focus": "#scope"},

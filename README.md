@@ -94,7 +94,7 @@ like `kubeseal` if you give the controller's certificate.
   the cluster: you give it the certificate from `kubeseal --fetch-cert`
 - **Checks** that a TLS key matches its certificate, the names Kubernetes
   allows, and the 1 MiB limit
-- **Saves** `<name>.yaml` and `sealed-<name>.yaml`
+- **Saves** `<name>.yml` and `sealed-<name>.yml`
 - on the command line, values come from files or environment variables,
   never from the command line itself
 
@@ -143,7 +143,7 @@ CERXPLORER_PASSWORD=changeit dvool cerxplorer keystore.jks
 dvool help cerxplorer      # or: dvool cerxplorer -h
 dvool sslxplorer -check example.com
 dvool sslxplorer -pem internal.example.com:8443 | dvool cerxplorer
-dvool secreator -name db -namespace prod -from-env-file db.env -seal cert.pem > sealed-db.yaml
+dvool secreator -name db -namespace prod -from-env-file db.env -seal cert.pem > sealed-db.yml
 dvool sslxplorer mail.example.com:587 -versions
 ```
 

@@ -380,8 +380,8 @@ function render(data, name) {
   results.replaceChildren();
   showError(data.error || "");
   if (data.checks?.length) results.append(checksSection(data.checks));
-  if (data.sealed) results.append(manifest("lock", "SealedSecret", "safe to commit: only the controller can unseal it", data.sealed, `sealed-${name}.yaml`));
-  if (data.secret) results.append(manifest("key", "Secret", "holds the values, base64-encoded, not encrypted", data.secret, `${name}.yaml`));
+  if (data.sealed) results.append(manifest("lock", "SealedSecret", "safe to commit: only the controller can unseal it", data.sealed, `sealed-${name}.yml`));
+  if (data.secret) results.append(manifest("key", "Secret", "holds the values, base64-encoded, not encrypted", data.secret, `${name}.yml`));
 }
 
 function checksSection(checks) {
@@ -403,25 +403,43 @@ function checksSection(checks) {
   return section;
 }
 
-// manifest shows one YAML document with Copy and Save (a download named
-// file).
+// manifest shows one YAML document with Copy and Save: the browser's save
+// dialog (showSaveFilePicker: pick the folder, the name suggested as file),
+// or a download named file where the browser has no such dialog.
 function manifest(iconName, title, note, yaml, file) {
   const section = el("section", { class: "manifest" });
   const h = heading(iconName, title);
   h.append(el("span", { class: "note" }, note));
   const pre = el("pre", { class: "yaml" }, yaml);
   const save = el("button", { class: "primary small save", type: "button" });
-  save.append(icon("download", 13), document.createTextNode("Save " + file));
-  save.addEventListener("click", () => {
-    const url = URL.createObjectURL(new Blob([yaml], { type: "application/yaml" }));
-    const a = el("a", { href: url, download: file });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  save.append(icon("download", 13), document.createTextNode(`Save ${file}…`));
+  const saved = el("span", { class: "note" });
+  save.addEventListener("click", async () => {
+    saved.textContent = "";
+    if (!window.showSaveFilePicker) {
+      const url = URL.createObjectURL(new Blob([yaml], { type: "application/yaml" }));
+      const a = el("a", { href: url, download: file });
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return;
+    }
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: file,
+        types: [{ description: "YAML", accept: { "application/yaml": [".yml", ".yaml"] } }],
+      });
+      const w = await handle.createWritable();
+      await w.write(yaml);
+      await w.close();
+      saved.textContent = "Saved " + handle.name;
+    } catch (err) {
+      if (err.name !== "AbortError") showError("Save: " + err.message); // AbortError: the dialog was cancelled
+    }
   });
   const actions = el("div", { class: "actions" });
-  actions.append(save, copyButton(pre));
+  actions.append(save, copyButton(pre), saved);
   section.append(h, actions, pre);
   return section;
 }

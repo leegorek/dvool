@@ -61,7 +61,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs.Var(&bundles, "bundle", "TLS Secret from files: PEM bundle, keystore (.p12, .jks), truststore or Secret, split into tls.crt, tls.key, ca.crt (repeatable); passwords in $"+passwordEnv+", or $"+passwordEnv+"_1, _2, … per file")
 	seal := fs.String("seal", "", "seal with this sealed-secrets controller certificate (PEM from kubeseal --fetch-cert, base64 or DER); prints the SealedSecret")
 	scope := fs.String("scope", ScopeStrict, "sealing scope: "+strings.Join(Scopes, ", "))
-	out := fs.String("out", "", "save <name>.yaml (and sealed-<name>.yaml with -seal) into this folder instead of printing; existing files are not overwritten")
+	out := fs.String("out", "", "save <name>.yml (and sealed-<name>.yml with -seal) into this folder instead of printing; existing files are not overwritten")
 	asJSON := fs.Bool("json", false, "print the full result as JSON (same as the API)")
 	fs.Usage = func() {} // printed below: full help for -h, a short hint on errors
 	shortUsage := func() {
@@ -298,21 +298,21 @@ func readFile(path string) ([]byte, error) {
 	return data, err
 }
 
-// saveFiles writes <name>.yaml (mode 0600: it holds the values) and, when
-// sealed, sealed-<name>.yaml (0644) into dir, created if missing (0700).
+// saveFiles writes <name>.yml (mode 0600: it holds the values) and, when
+// sealed, sealed-<name>.yml (0644) into dir, created if missing (0700).
 // Nothing is overwritten: when a file exists, none is written.
 func saveFiles(dir, name string, res Result) ([]string, error) {
 	files := []struct {
 		path string
 		data string
 		mode os.FileMode
-	}{{filepath.Join(dir, name+".yaml"), res.Secret, 0o600}}
+	}{{filepath.Join(dir, name+".yml"), res.Secret, 0o600}}
 	if res.Sealed != "" {
 		files = append(files, struct {
 			path string
 			data string
 			mode os.FileMode
-		}{filepath.Join(dir, "sealed-"+name+".yaml"), res.Sealed, 0o644})
+		}{filepath.Join(dir, "sealed-"+name+".yml"), res.Sealed, 0o644})
 	}
 	for _, f := range files {
 		if _, err := os.Lstat(f.path); err == nil {

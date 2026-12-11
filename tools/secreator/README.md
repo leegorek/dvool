@@ -41,7 +41,7 @@ line itself, where they would end up in shell history and process lists.
 
 ```
 dvool secreator -name db -namespace prod -from-file password=pw.txt
-dvool secreator -name db -namespace prod -from-env-file db.env -seal cert.pem > sealed-db.yaml
+dvool secreator -name db -namespace prod -from-env-file db.env -seal cert.pem > sealed-db.yml
 dvool secreator -name web-tls -namespace prod -cert tls.crt -key tls.key -seal cert.pem -out secrets/
 SECREATOR_PASSWORD=changeit dvool secreator -name web-tls -bundle keystore.p12 -bundle truststore.p12
 SECREATOR_PASSWORD_1=ks SECREATOR_PASSWORD_2=ts dvool secreator -name web-tls -bundle keystore.p12 -bundle truststore.p12
@@ -63,8 +63,8 @@ read -rs PW; printf %s "$PW" | dvool secreator -name db -from-file password=-
   with neither takes the first given
 - `-seal cert.pem` prints the SealedSecret instead of the Secret; `-scope`
   is `strict` (default), `namespace-wide` or `cluster-wide`
-- `-out dir` saves `<name>.yaml` (mode 0600) and, with `-seal`,
-  `sealed-<name>.yaml` (0644) instead of printing; when either exists,
+- `-out dir` saves `<name>.yml` (mode 0600) and, with `-seal`,
+  `sealed-<name>.yml` (0644) instead of printing; when either exists,
   nothing is written
 - `-json`: the full result as JSON, as the API returns it
 
@@ -83,7 +83,9 @@ Flags may come in any order. Exit codes: 0 ok, 1 the Secret cannot be made
 - **Seal like kubeseal**: paste or open the controller's certificate and
   pick the scope
 - **Create** shows the checks and the YAML; **Copy** or **Save** each
-  manifest: `<name>.yaml`, `sealed-<name>.yaml`
+  manifest: `<name>.yml`, `sealed-<name>.yml`; Save opens the browser's
+  save dialog, so you pick the folder (a plain download where the browser
+  has no such dialog, e.g. Firefox)
 - nothing is kept: a reload starts empty
 
 ## API

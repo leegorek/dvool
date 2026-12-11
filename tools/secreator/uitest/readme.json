@@ -9,7 +9,7 @@
   {"click": "#seal summary"},
   {"file": "demo/secreator/local/sealing.crt", "into": "#cert"},
   {"click": "#create"},
-  {"expect": ".manifest .save", "texts": ["Save sealed-db.yaml", "Save db.yaml"]},
+  {"expect": ".manifest .save", "texts": ["Save sealed-db.yml…", "Save db.yml…"]},
   {"focus": "#create"},
   {"screenshot": "secreator", "height": 1400}
 ]}

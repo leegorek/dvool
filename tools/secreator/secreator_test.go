@@ -590,16 +590,16 @@ func TestRun(t *testing.T) {
 	certFile := write("cert.pem", cert)
 	outDir := filepath.Join(dir, "out")
 	code, out, errOut = run("", "-name", "app", "-namespace", "prod", "-from-file", pw, "-seal", certFile, "-out", outDir)
-	if code != 0 || !strings.Contains(out, "app.yaml") || !strings.Contains(out, "sealed-app.yaml") {
+	if code != 0 || !strings.Contains(out, "app.yml") || !strings.Contains(out, "sealed-app.yml") {
 		t.Fatalf("-out: %d %q %q", code, out, errOut)
 	}
-	sealed, _ := os.ReadFile(filepath.Join(outDir, "sealed-app.yaml"))
+	sealed, _ := os.ReadFile(filepath.Join(outDir, "sealed-app.yml"))
 	got, err := hybridDecrypt(priv, encrypted(t, string(sealed))["password.txt"], []byte("prod/app"))
 	if err != nil || string(got) != "pa$$" {
 		t.Errorf("unseal: %q %v", got, err)
 	}
-	if st, err := os.Stat(filepath.Join(outDir, "app.yaml")); err != nil || st.Mode().Perm() != 0o600 {
-		t.Errorf("app.yaml mode: %v %v", st, err)
+	if st, err := os.Stat(filepath.Join(outDir, "app.yml")); err != nil || st.Mode().Perm() != 0o600 {
+		t.Errorf("app.yml mode: %v %v", st, err)
 	}
 	if code, _, errOut = run("", "-name", "app", "-namespace", "prod", "-from-file", pw, "-seal", certFile, "-out", outDir); code != 2 || !strings.Contains(errOut, "exists; nothing saved") {
 		t.Errorf("overwrite: %d %q", code, errOut)
